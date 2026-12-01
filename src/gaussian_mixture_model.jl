@@ -5,7 +5,9 @@ end
 function _gmm_default_predictor_network(input_size::Int, k::Int,
     hidden_layers::Int, hidden_layer_size::Int, activation_function::Function)
 
-    if hidden_layers == 0
+    if hidden_layers < 0
+        throw(ArgumentError("hidden_layers must be nonnegative"))
+    elseif hidden_layers == 0
         return Chain(Dense(input_size => k))
     else
         layers = (Dense(input_size => hidden_layer_size, activation_function; init_weight=Lux.kaiming_uniform, init_bias=Lux.zeros32),)
@@ -23,6 +25,14 @@ function compatible_gmm_model(log_σ²::Matrix{F}, μ::Matrix{F}, predictor_netw
     end
 
     if length(p) != size(log_σ², 1)
+        return false
+    end
+
+    if !all(isfinite, p) || any(p .< zero(F)) || !isfinite(sum(p)) || sum(p) <= zero(F)
+        return false
+    end
+
+    if !isapprox(sum(p), one(F); atol=1.0E-6, rtol=1.0E-6)
         return false
     end
 
@@ -53,7 +63,7 @@ Gaussian Mixture Model (GMM). Once trained, it can be used a generative model.
 $TYPEDFIELDS
 """
 @kwdef struct GaussianMixtureModel{F<:AbstractFloat} <: AbstractCategoricalGenerativeModel
-    """Logarithm of the square of the variance of the Gaussian clusters of the model."""
+    """Logarithm of the variance of each Gaussian cluster."""
     log_σ²::Matrix{F}
     """Mean values of the Gaussian clusters of the model."""
     μ::Matrix{F}
@@ -61,9 +71,9 @@ $TYPEDFIELDS
     predictor_network::Chain
     """Vector containing the categorical probabilities of each cluster."""
     p::Vector{F}
-    """Trained parameters of the predictor model. Users should not use directly use this."""
+    """Trained parameters of the predictor model. Users should not access these directly."""
     _ps::Ref{<:NamedTuple} = Ref{NamedTuple}(NamedTuple())
-    """Trained state of the predictor model. Users should not use directly use this."""
+    """Trained state of the predictor model. Users should not access these directly."""
     _st::Ref{<:NamedTuple} = Ref{NamedTuple}(NamedTuple())
 
     function GaussianMixtureModel(
@@ -115,6 +125,10 @@ function GaussianMixtureModel(input_size::Int, k::Int;
     hidden_layers::Int            = 5,
     hidden_layer_size::Int        = 32,
     activation_function::Function = @_gmm_default_activation_function)
+
+    if input_size <= 0 || k <= 0 || hidden_layer_size <= 0
+        throw(ArgumentError("input_size, k, and hidden_layer_size must be positive"))
+    end
 
     return GaussianMixtureModel(;
         log_σ²            = zeros(Float64,k,input_size),
@@ -193,10 +207,9 @@ function _train!(protocol::GenerativeModelProtocol, model::GaussianMixtureModel;
 
     T = eltype(precision([1.0]))
     training_data_device = T.(protocol.training_data) |> device
-    model_μ_device = model.μ |> device
-    model_log_σ²_device = model.log_σ² |> device
-    
-    T = eltype(precision([1.0]))
+    model_μ_device = T.(model.μ) |> device
+    model_log_σ²_device = T.(model.log_σ²) |> device
+
     K = _latent_size(model) |> device
 
     predictor = model.predictor_network
@@ -220,10 +233,13 @@ function _train!(protocol::GenerativeModelProtocol, model::GaussianMixtureModel;
         γ_all = exp.(log_joint_all .- log_total)
         epoch_loss = -mean(log_total)
 
-        N_k = sum(γ_all, dims=2) 
+        N_k = sum(γ_all, dims=2)
         N_k_stable = N_k .+ T(1.0E-8)
-        
+
         next_μ = (γ_all * transpose(training_data_device)) ./ N_k_stable
+
+        active_components = N_k .> T(1.0E-6)
+        next_μ = ifelse.(active_components, next_μ, μ)
         
         X_3d = reshape(training_data_device, size(training_data_device, 1), 1, :)
         μ_3d = reshape(transpose(next_μ), size(training_data_device, 1), K, 1)
@@ -234,6 +250,7 @@ function _train!(protocol::GenerativeModelProtocol, model::GaussianMixtureModel;
         
         variance_matrix .= max.(variance_matrix, T(0.0025))
         next_log_σ² = identity.(transpose(log.(variance_matrix)))
+        next_log_σ² = ifelse.(active_components, next_log_σ², log_σ²)
 
         return epoch_loss, γ_all, next_μ, next_log_σ², (predictor_network = st_pred,)
     end
@@ -307,8 +324,12 @@ function _train!(protocol::GenerativeModelProtocol, model::GaussianMixtureModel;
     model._ps[] = opt_state.parameters |> cpu_device()
     model._st[] = opt_state.states |> cpu_device()
 
-    p = first(model.predictor_network(T.(protocol.training_data), model._ps[].predictor_network, model._st[].predictor_network))
-    p = mean(softmax(transpose(p)),dims=1)
+    predictor_logits = first(model.predictor_network(
+        T.(protocol.training_data),
+        model._ps[].predictor_network,
+        model._st[].predictor_network
+    ))
+    p = mean(softmax(predictor_logits, dims=1), dims=2)
     model.p[:] = p[:]
 
     return log_trace
@@ -345,13 +366,12 @@ function _eval(model::GaussianMixtureModel, n_samples::Int)
     
     ends = cumsum(counts)
     starts = [1; ends[1:end-1] .+ 1]
-    final_X = Matrix{Float64}(undef, D, n_samples)
-    final_X = similar(model.μ, eltype(model.μ), D, n_samples)
-    
-    for k in 1:k
-        counts[k] == 0 && continue
-        
-        final_X[:, starts[k]:ends[k]] .= _eval(model, k, counts[k])
+    final_X = similar(model.μ, D, n_samples)
+
+    for cluster in 1:_latent_size(model)
+        counts[cluster] == 0 && continue
+
+        final_X[:, starts[cluster]:ends[cluster]] .= _eval(model, cluster, counts[cluster])
     end
     
     return final_X
