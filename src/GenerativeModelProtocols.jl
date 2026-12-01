@@ -1,5 +1,6 @@
 module GenerativeModelProtocols
 
+using Pkg
 using Lux
 using Dates
 using Printf
@@ -208,12 +209,10 @@ Load a generative model protocol from the specified saved protocol file.
 
 # Keyword Arguments
  - `main_group_name::String`: The name of the main group in the saved protocol.
- - `metadata_group_name::String`: The name of the metadata group in the saved protocol.
  - `generative_model_group_name::String`: The name of the generative model group in the saved protocol.
 """
 function GenerativeModelProtocol(saved_protocol::String;
     main_group_name::String = GenerativeModelProtocols.@default_main_group_name,
-    metadata_group_name::String = GenerativeModelProtocols.@default_metadata_group_name,
     generative_model_group_name::String = GenerativeModelProtocols.@default_generative_model_group_name)
 
     model_metadata = @_read_model_metadata(saved_protocol, main_group_name, generative_model_group_name)
@@ -272,12 +271,10 @@ initialize it with the provided training data.
 """
 function GenerativeModelProtocol(saved_protocol::String, training_data::Matrix{<:AbstractFloat};
     main_group_name::String = GenerativeModelProtocols.@default_main_group_name,
-    metadata_group_name::String = GenerativeModelProtocols.@default_metadata_group_name,
     generative_model_group_name::String = GenerativeModelProtocols.@default_generative_model_group_name)
 
     loaded_protocol = GenerativeModelProtocol(saved_protocol;
         main_group_name             = main_group_name,
-        metadata_group_name         = metadata_group_name,
         generative_model_group_name = generative_model_group_name
     )
 

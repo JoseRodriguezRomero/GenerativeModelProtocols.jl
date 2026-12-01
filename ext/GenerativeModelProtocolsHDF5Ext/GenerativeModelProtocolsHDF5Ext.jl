@@ -5,6 +5,10 @@ using Lux
 import GenerativeModelProtocols
 import FileIO, HDF5
 
+macro file_format_version()
+    return "0.1.0"
+end
+
 function make_enum_type(enum::Enum)
     hdf5_enum_types = HDF5.Datatype(HDF5.API.h5t_create(HDF5.API.H5T_ENUM, sizeof(enum)))
     enum_instances = instances(typeof(enum))
@@ -47,6 +51,7 @@ function GenerativeModelProtocols._save_metadata(file::FileIO.File{FileIO.DataFo
     HDF5.h5open(file.filename, "r+") do file
         main_group = file[main_group_name]
         metadata_group = HDF5.create_group(main_group, metadata_group_name)
+        gen_prog_metadata_group = HDF5.create_group(metadata_group, "GenerativeModelProtocols.jl")
         scalar_space = HDF5.Dataspace(HDF5.API.h5s_create(HDF5.API.H5S_SCALAR))
 
         function write_attribute_enum(key::String, value)
@@ -54,6 +59,9 @@ function GenerativeModelProtocols._save_metadata(file::FileIO.File{FileIO.DataFo
             val_attr = HDF5.create_attribute(metadata_group, key, val_dt, scalar_space)
             HDF5.write_attribute(val_attr, val_dt, Integer(value))
         end
+
+        HDF5.write_attribute(gen_prog_metadata_group, "api_version", string(pkgversion(GenerativeModelProtocols)))
+        HDF5.write_attribute(gen_prog_metadata_group, "file_format_version", @file_format_version())
 
         for metadata_key in keys(metadata)
             if typeof(metadata[metadata_key]) <: Enum
