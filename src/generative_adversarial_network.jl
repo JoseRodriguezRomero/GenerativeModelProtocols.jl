@@ -243,13 +243,9 @@ function _gan_grad_penalty(
     )
 
     grad_norms = sqrt.(sum(abs2, grads, dims=1) .+ T(1.0E-8))
-    _, st = _gan_discriminate(discriminator, interpolates, ps, st)
 
     penalty_elements = abs2.(grad_norms .- a)
-    finite_mask = isfinite.(penalty_elements)
-    finite_penalty_sum = sum(ifelse.(finite_mask, penalty_elements, zero(T)))
-    finite_penalty_count = sum(finite_mask)
-    penalty = finite_penalty_sum / finite_penalty_count
+    penalty = mean(penalty_elements)
 
     return penalty, st
 end
@@ -410,7 +406,7 @@ function _train!(protocol::GenerativeModelProtocol, model::GenerativeAdversarial
                 Enzyme.Active,
                 Enzyme.Duplicated(p_updated, loss_grads),
                 Enzyme.Const(s_updated)
-            ) # crash happens here
+            )
 
             loss_val, s_updated = _objective(p_updated, s_current)
             o_updated, p_updated = Optimisers.update(o_updated, p_updated, loss_grads)
