@@ -47,6 +47,8 @@ include("utility_utils/tests_base_utils.jl")
     @testset "Incompatible VariationalAutoencoder Architecture Test" begin
         VAE = GenerativeModelProtocols.VariationalAutoencoder
 
+        @test !GenerativeModelProtocols.compatible_vae_model(NamedTuple(), NamedTuple())
+
         # Test incompatible input dimensions
         encoders = example_encoder(2, 2, 3)
         decoders = example_decoder(1, 2, 3)

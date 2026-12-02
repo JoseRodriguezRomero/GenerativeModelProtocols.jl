@@ -21,30 +21,37 @@ end
 
 function compatible_gmm_model(log_σ²::Matrix{F}, μ::Matrix{F}, predictor_network::Chain, p::Vector{F}) where {F<:AbstractFloat}
     if size(μ, 1) != size(log_σ², 1)
+        @error "Incompatible GMM model: μ and log_σ² must have the same number of rows (clusters)."
         return false
     end
 
     if length(p) != size(log_σ², 1)
+        @error "Incompatible GMM model: p must have the same length as the number of rows in log_σ² (clusters)."
         return false
     end
 
     if !all(isfinite, p) || any(p .< zero(F)) || !isfinite(sum(p)) || sum(p) <= zero(F)
+        @error "Incompatible GMM model: p must be a valid probability distribution (non-negative, finite, and sums to 1)."
         return false
     end
 
     if !isapprox(sum(p), one(F); atol=1.0E-6, rtol=1.0E-6)
+        @error "Incompatible GMM model: p must sum to 1, but it sums to $(sum(p))."
         return false
     end
 
     if size(log_σ², 2) != size(μ, 2)
+        @error "Incompatible GMM model: log_σ² and μ must have the same number of columns (input dimensions)."
         return false
     end
 
     if (_input_size(predictor_network) != size(log_σ², 2))
+        @error "Incompatible GMM model: predictor_network input size does not match log_σ² column count."
         return false
     end
 
     if (_output_size(predictor_network) != size(log_σ², 1))
+        @error "Incompatible GMM model: predictor_network output size does not match log_σ² row count."
         return false
     end
 
@@ -330,7 +337,7 @@ function _train!(protocol::GenerativeModelProtocol, model::GaussianMixtureModel;
         model._st[].predictor_network
     ))
     p = mean(softmax(predictor_logits, dims=1), dims=2)
-    model.p[:] = p[:]
+    model.p[:] = p[:] ./ sum(p)
 
     return log_trace
 end

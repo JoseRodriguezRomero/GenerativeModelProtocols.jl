@@ -19,6 +19,7 @@ end
 
 function compatible_nf_model(velocity_field::C) where {C <: Chain}
     if _output_size(velocity_field) != (_input_size(velocity_field) - 1)
+        @error "Output size of velocity field must be input size - 1."
         return false
     end
 
