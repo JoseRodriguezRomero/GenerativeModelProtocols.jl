@@ -98,6 +98,10 @@ function _vae_default_decoder_network(num_inputs::Int, latent_dim::Int, latent_l
     return Tuple(decoders)
 end
 
+function _logvar_vae_limits(logvar)
+    return clamp.(logvar, -20.0, 20.0)
+end
+
 function compatible_vae_model(encoders::NamedTuple, decoders::NamedTuple)
 
     if _is_empty_state_tree(encoders) || _is_empty_state_tree(decoders)
@@ -307,7 +311,7 @@ end
             input, p.encoders[encoder_name], s.encoders[encoder_name]
         )
         μ = enc_out[1:latent_dim, :]
-        logσ² = enc_out[(latent_dim + 1):end, :]
+        logσ² = _logvar_vae_limits(enc_out[(latent_dim + 1):end, :])
         σ = exp.(logσ² .* T(0.5))
         zᵢ = μ .+ σ .* ϵ[I]
 
@@ -334,7 +338,7 @@ end
         enc_out, st_new = encoders[I](input, ps[I], st[I])
         st_encoders_list[I] = st_new
         μ = enc_out[1:latent_dim, :]
-        logσ² = enc_out[(latent_dim + 1):end, :]
+        logσ² = _logvar_vae_limits(enc_out[(latent_dim + 1):end, :])
         σ = exp.(logσ² .* T(0.5f0))
 
         μ_rest, σ_rest, logσ²_rest = _encode_vae_layers(
@@ -366,7 +370,7 @@ end
         dec_out, st_new = decoders[I](z[I], ps[I], st[I])
         st_decoders_list[I] = st_new
         μ = dec_out[1:latent_dim, :]
-        logσ² = dec_out[(latent_dim + 1):end, :]
+        logσ² = _logvar_vae_limits(dec_out[(latent_dim + 1):end, :])
         σ = exp.(logσ² .* T(0.5))
 
         μ_rest, σ_rest, logσ²_rest = _decode_vae_layers(
@@ -548,16 +552,16 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
     st_encoders_list[1] = st_new
     
     mu = enc_out[1:latent_size, :]
-    logvar = enc_out[(latent_size + 1):end, :]
-    z, rng = sample_latent(mu, exp.(logvar .* T(0.5)), rng)
+    logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):end, :])
+    z, rng = sample_latent(mu, exp.(logσ² .* T(0.5)), rng)
     
     for i in 2:num_latent_layers
         enc_out, st_new = encoders[i](z, ps.encoders[i], st.encoders[i])
         st_encoders_list[i] = st_new
         
         mu = enc_out[1:latent_size, :]
-        logvar = enc_out[(latent_size + 1):end, :]
-        z, rng = sample_latent(mu, exp.(logvar .* T(0.5)), rng)
+        logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):end, :])
+        z, rng = sample_latent(mu, exp.(logσ² .* T(0.5)), rng)
     end
 
     return z, rng
@@ -586,8 +590,8 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
         st_decoders_list[layer_idx] = st_new
         
         μ = dec_out[1:latent_size, :]
-        log_σ² = dec_out[(latent_size + 1):end, :]
-        z, rng = sample_latent(μ, exp.(log_σ² .* T(0.5)), rng)
+        logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):end, :])
+        z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
     end
 
     out, st_new = decoders[1](z, ps.decoders[1], st.decoders[1])
