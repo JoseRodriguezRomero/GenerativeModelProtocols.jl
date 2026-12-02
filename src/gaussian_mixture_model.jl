@@ -342,8 +342,12 @@ function _train!(protocol::GenerativeModelProtocol, model::GaussianMixtureModel;
     return log_trace
 end
 
+function _precision(model::GaussianMixtureModel)
+    return eltype(model._ps[].predictor_network[1].weight)
+end
+
 function _eval(model::GaussianMixtureModel, category::Int, n_samples::Int)
-    T = eltype(model.μ)
+    T = _precision(model)
     D = size(model.μ, 2)
     synthetic_X = randn_like(model.μ, (D, n_samples))
     σ = exp.(T(0.5) .* model.log_σ²)
@@ -373,7 +377,7 @@ function _eval(model::GaussianMixtureModel, n_samples::Int)
     
     ends = cumsum(counts)
     starts = [1; ends[1:end-1] .+ 1]
-    final_X = similar(model.μ, D, n_samples)
+    final_X = zeros(_precision(model), D, n_samples)
 
     for cluster in 1:_latent_size(model)
         counts[cluster] == 0 && continue
@@ -389,11 +393,11 @@ function _eval(model::GaussianMixtureModel)
 end
 
 function _categorize(model::GaussianMixtureModel, x::Matrix)::Matrix 
-    T = eltype(model._ps[].predictor_network[1].weight)
+    T = eltype(x)
     return first(model.predictor_network(T.(x), model._ps[].predictor_network, model._st[].predictor_network))
 end
 
 function _categorize(model::GaussianMixtureModel, x::Vector)::Vector 
-    T = eltype(model._ps[].predictor_network[1].weight)
+    T = eltype(x)
     return first(model.predictor_network(T.(x), model._ps[].predictor_network, model._st[].predictor_network))
 end
