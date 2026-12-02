@@ -27,10 +27,12 @@ end
 
 function compatible_gan_model(discriminator::C, vae_model::VariationalAutoencoder)::Bool where {C<:Chain}
     if _input_size(vae_model) != _input_size(discriminator)
+        @error "Input size of discriminator and VAE model must match."
         return false
     end
 
     if _output_size(discriminator) != 1
+        @error "Output size of discriminator must be 1."
         return false
     end
 

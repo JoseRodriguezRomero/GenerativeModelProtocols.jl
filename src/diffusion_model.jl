@@ -4,6 +4,7 @@ end
 
 function compatible_dm_model(β::Tuple{Vararg{AbstractFloat}}, denoiser_model::TabularDenoiser{LayerNames}) where {LayerNames}
     if length(β) != denoiser_model.T
+        @error "Length of β must match the number of diffusion steps T in the denoiser model."
         return false
     end
 

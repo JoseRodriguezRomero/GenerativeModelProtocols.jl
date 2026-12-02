@@ -105,18 +105,22 @@ end
 function compatible_vae_model(encoders::NamedTuple, decoders::NamedTuple)
 
     if _is_empty_state_tree(encoders) || _is_empty_state_tree(decoders)
-        return true
+        @error "Encoders and decoders must not be empty."
+        return false
     end
 
     if _input_size(encoders[1]) != _output_size(decoders[1])
+        @error "Input size of first encoder must match output size of first decoder."
         return false
     end
 
     if 2 * _input_size(decoders[end]) != _output_size(encoders[end])
+        @error "Input size of last decoder must be half the output size of last encoder."
         return false
     end
 
     if length(encoders) != length(decoders)
+        @error "Number of encoders and decoders must match."
         return false
     end
 
