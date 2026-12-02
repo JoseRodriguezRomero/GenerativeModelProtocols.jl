@@ -99,7 +99,8 @@ function _vae_default_decoder_network(num_inputs::Int, latent_dim::Int, latent_l
 end
 
 function _logvar_vae_limits(logvar)
-    return clamp.(logvar, -20.0, 20.0)
+    T = eltype(logvar)
+    return clamp.(logvar, T(-20), T(20))
 end
 
 function compatible_vae_model(encoders::NamedTuple, decoders::NamedTuple)
@@ -546,6 +547,10 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     return log_trace
 end
 
+function _precision(model::VariationalAutoencoder)
+    return eltype(model._ps[].encoders.encoder_1.layer_1.weight)
+end
+
 function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
     num_latent_layers = length(encoders)
     latent_size = round(Int, _output_size(encoders[end]) / 2)
@@ -572,8 +577,7 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
 end
 
 function _encode(model::VariationalAutoencoder, x::Matrix)
-    T = eltype(model._ps[].encoders[1].layer_1.weight)
-    return first(_vae_encode(model.encoders, model._ps[], model._st[], T.(x)))
+    return first(_vae_encode(model.encoders, model._ps[], model._st[], x))
 end
 
 function _encode(model::VariationalAutoencoder, x::Vector)
@@ -605,8 +609,7 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
 end
 
 function _decode(model::VariationalAutoencoder, z::Matrix)
-    T = eltype(model._ps[].decoders[1].layer_1.weight)
-    return first(_vae_decode(model.decoders, model._ps[], model._st[], T.(z)))
+    return first(_vae_decode(model.decoders, model._ps[], model._st[], z))
 end
 
 function _decode(model::VariationalAutoencoder, z::Vector)
@@ -614,9 +617,7 @@ function _decode(model::VariationalAutoencoder, z::Vector)
 end
 
 function _eval(model::VariationalAutoencoder, n_samples::Int)
-    ps = model._ps[]
-
-    z = randn_like(ps.encoders.encoder_1.layer_1.weight, (_latent_size(model), n_samples))
+    z = randn_like([_precision(model).(1.0)], (_latent_size(model), n_samples))
     return _decode(model, z)
 end
 

@@ -532,31 +532,29 @@ function _eval(model::GenerativeAdversarialNetwork)
 end
 
 function _categorize(model::GenerativeAdversarialNetwork, x::Matrix)::Matrix
-    T = eltype(model._ps_discriminator[].discriminator.weight)
-    return model.discriminator_network(T.(x))
+    return model.discriminator_network(x)
 end
 
 function _categorize(model::GenerativeAdversarialNetwork, x::Vector)::Vector
-    T = eltype(model._ps_discriminator[].discriminator.weight)
-    return _categorize(model, reshape(T.(x), :, 1))[:]
+    return _categorize(model, reshape(x, :, 1))[:]
 end
 
 function _encode(model::GenerativeAdversarialNetwork, x::Matrix)::Matrix
-    T = eltype(model.vae_model._ps[].encoders[1].layer_1.weight)
-    return _encode(model.vae_model, T.(x))
+    return _encode(model.vae_model, x)
 end
 
 function _encode(model::GenerativeAdversarialNetwork, x::Vector)::Vector
-    T = eltype(model.vae_model._ps[].encoders[1].layer_1.weight)
-    return _encode(model, reshape(T.(x), :, 1))[:]
+    return _encode(model, reshape(x, :, 1))[:]
 end
 
 function _decode(model::GenerativeAdversarialNetwork, z::Matrix)::Matrix
-    T = eltype(model.vae_model._ps[].decoders[1].layer_1.weight)
-    return _decode(model.vae_model, T.(z))
+    return _decode(model.vae_model, z)
 end
 
 function _decode(model::GenerativeAdversarialNetwork, z::Vector)::Vector
-    T = eltype(model.vae_model._ps[].decoders[1].layer_1.weight)
-    return _decode(model, reshape(T.(z), :, 1))[:]
+    return _decode(model, reshape(z, :, 1))[:]
+end
+
+function _precision(model::GenerativeAdversarialNetwork)
+    return _precision(model.vae_model)
 end

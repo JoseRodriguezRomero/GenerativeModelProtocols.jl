@@ -378,8 +378,12 @@ function train!(protocol::GenerativeModelProtocol;
     return (trace = trace, elapsed = Δt)
 end
 
+function _precision(protocol::GenerativeModelProtocol)
+    return _precision(protocol.model)
+end
+
 function _shift_and_scale(protocol::GenerativeModelProtocol, x::Matrix)
-    result = copy(x)
+    result = copy(_precision(protocol).(x))
     for i in axes(result, 1)
         if protocol.normalize_data[i]
             result[i, :] .= (result[i, :] .- protocol.mean_training_data[i]) ./ sqrt(protocol.var_training_data[i])
@@ -394,7 +398,7 @@ function _shift_and_scale(protocol::GenerativeModelProtocol, x::Vector)
 end
 
 function _unscale_and_unshift(protocol::GenerativeModelProtocol, x::Matrix)
-    result = copy(x)
+    result = copy(_precision(protocol).(x))
     for i in axes(result, 1)
         if protocol.normalize_data[i]
             result[i, :] .= (result[i, :] .* sqrt(protocol.var_training_data[i])) .+ protocol.mean_training_data[i]
@@ -501,7 +505,7 @@ Decodes the latent space representations `z` back into the data space.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
 function decode(protocol::GenerativeModelProtocol, z::Matrix; kwargs...)::Matrix
-    return _unscale_and_unshift(protocol, _decode(protocol.model, z; kwargs...))
+    return _unscale_and_unshift(protocol, _decode(protocol.model, _precision(protocol).(z); kwargs...))
 end
 
 """
@@ -518,7 +522,7 @@ Decodes the latent space representations `z` back into the data space.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
 function decode(protocol::GenerativeModelProtocol, z::Vector; kwargs...)::Vector
-    return _unscale_and_unshift(protocol, _decode(protocol.model, z; kwargs...))
+    return _unscale_and_unshift(protocol, _decode(protocol.model, _precision(protocol).(z); kwargs...))
 end
 
 """

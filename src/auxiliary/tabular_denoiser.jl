@@ -253,9 +253,11 @@ function compute_sinusoidal_frequencies(t, T::Int, max_period::AbstractFloat)
     return vcat(sin_components, cos_components)[1:T,:]
 end
 
-function _to_named_tuple(m::TabularDenoiser; precision::Function = f32)
-    T = eltype(precision([1.0]))
+function _precision(m::TabularDenoiser)
+    return eltype(m._ps[].input_projection.weight)
+end
 
+function _to_named_tuple(m::TabularDenoiser)
     return (
         T                      = m.T,
         time_embedding_mlp     = m.time_embedding_mlp,
@@ -263,7 +265,7 @@ function _to_named_tuple(m::TabularDenoiser; precision::Function = f32)
         residual_layers        = m.residual_layers,
         time_projection_layers = m.time_projection_layers,
         output_projection      = m.output_projection,
-        max_period             = T(m.max_period)
+        max_period             = _precision(m)(m.max_period)
     )
 end
 

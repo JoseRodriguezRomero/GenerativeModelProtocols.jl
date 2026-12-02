@@ -223,9 +223,14 @@ function forward_diffusion(ᾱ, x₀, t, rng)
     return xₜ, ϵ, rng
 end
 
+function _precision(model::DiffusionModel)
+    return _precision(model.denoiser_model)
+end
+
 function forward_diffusion(model::DiffusionModel, x₀, t, rng)
-    β = model.β
-    α = 1.0 .- β
+    FP = _precision(model)
+    β = FP.(model.β)
+    α = FP(1.0) .- β
     ᾱ = cumprod(α)
 
     return forward_diffusion(ᾱ, x₀, t, rng)
@@ -256,7 +261,7 @@ function _train!(protocol::GenerativeModelProtocol, model::DiffusionModel;
     log_trace["Mean MSE"] = zeros(T, epochs)
     num_steps = model.denoiser_model.T |> device
 
-    denoiser_model = _to_named_tuple(model.denoiser_model; precision = precision)
+    denoiser_model = _to_named_tuple(model.denoiser_model)
     ps = precision(model.denoiser_model._ps[]) |> device
     st = precision(model.denoiser_model._st[]) |> device
 
@@ -335,13 +340,13 @@ function _encode(model::DiffusionModel, x::Vector)::Vector
 end
 
 function _decode(model::DiffusionModel, z::Matrix)::Matrix
-    FP = eltype(model.denoiser_model._ps[].input_projection.weight)
+    FP = _precision(model)
 
-    β = model.β
+    β = FP.(model.β)
     α = FP(1.0) .- β
     ᾱ = cumprod(α)
 
-    x = FP.(z)
+    x = z
     for t in model.denoiser_model.T:-1:1
         t_batch = FP.(fill(t, size(z, 2)))
         ϵ_pred = model.denoiser_model(x, t_batch)
@@ -364,7 +369,7 @@ end
 
 function _eval(model::DiffusionModel, n_samples::Int)
     num_features = _output_size(model.denoiser_model.output_projection)
-    z = randn_like([model.β[1]], (num_features, n_samples))
+    z = randn_like([_precision(model).(1.0)], (num_features, n_samples))
     
     return _decode(model, z)
 end
