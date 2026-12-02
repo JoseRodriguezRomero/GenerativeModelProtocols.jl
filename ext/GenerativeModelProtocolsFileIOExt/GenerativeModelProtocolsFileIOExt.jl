@@ -96,7 +96,6 @@ function GenerativeModelProtocols.load(file_name::String;
 
     protocol = GenerativeModelProtocols.GenerativeModelProtocol(file_name;
         main_group_name             = main_group_name,
-        metadata_group_name         = metadata_group_name,
         generative_model_group_name = generative_model_group_name
     )
 
@@ -115,7 +114,6 @@ function GenerativeModelProtocols.load(file_name::String, training_data::Matrix{
 
     protocol = GenerativeModelProtocols.GenerativeModelProtocol(file_name, training_data;
         main_group_name             = main_group_name,
-        metadata_group_name         = metadata_group_name,
         generative_model_group_name = generative_model_group_name
     )
 
