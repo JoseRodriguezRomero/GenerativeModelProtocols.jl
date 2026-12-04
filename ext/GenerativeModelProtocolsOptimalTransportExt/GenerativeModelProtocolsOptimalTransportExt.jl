@@ -11,7 +11,7 @@ using OptimalTransport
         metric = Distances.Euclidean(), ε::Float64 = 0.05, 
         alg = SinkhornGibbs(), atol::Float64 = 0.0, 
         rtol::Float64 = atol > 0 ? 0 : √eps(Float64), 
-        check_convergence::Int = 10, maxiter::Int = 100_000,
+        check_convergence::Int = 10, max_iter::Int = 100_000,
         regularization::Bool = false)    
 
 Calculates the Sinkhorn distance between synthetic and target data.
@@ -27,14 +27,14 @@ Calculates the Sinkhorn distance between synthetic and target data.
  - `atol::Float64`: Absolute tolerance for convergence (default is 0)
  - `rtol::Float64`: Relative tolerance for convergence (default is 0 if atol > 0, otherwise √eps(Float64))
  - `check_convergence::Int`: Number of iterations between convergence checks (default is 10)
- - `maxiter::Int`: Maximum number of iterations (default is 100_000)
+ - `max_iter::Int`: Maximum number of iterations (default is 100_000)
  - `regularization::Bool`: Whether to add the regularization term to the returned distance (default is false)
 """
 function GenerativeModelProtocols.sinkhorn_distance(
     synthetic_data::AbstractMatrix, target_data::AbstractMatrix; 
     metric = Distances.Euclidean(), ε::Float64 = 0.05, alg = SinkhornGibbs(),
     atol::Float64 = 0.0, rtol::Float64 = atol > 0 ? 0 : √eps(Float64), 
-    check_convergence::Int = 10, maxiter::Int = 100_000, 
+    check_convergence::Int = 10, max_iter::Int = 100_000,
     regularization::Bool = false)
 
     num_samples = size(target_data, 2)
@@ -46,7 +46,7 @@ function GenerativeModelProtocols.sinkhorn_distance(
         atol              = atol,
         rtol              = rtol,
         check_convergence = check_convergence,
-        maxiter           = maxiter,
+        maxiter           = max_iter,
         regularization    = regularization
     )
 end
@@ -57,7 +57,7 @@ end
         metric = Distances.Euclidean(), ε::Float64 = 0.05, 
         alg = SinkhornGibbs(), atol::Float64 = 0.0, 
         rtol::Float64 = atol > 0 ? 0 : √eps(Float64), 
-        check_convergence::Int = 10, maxiter::Int = 100_000,
+        check_convergence::Int = 10, max_iter::Int = 100_000,
         regularization::Bool = false)
 
 Calculates the Sinkhorn distance between synthetic data produced by the protocol 
@@ -74,7 +74,7 @@ and target data.
  - `atol::Float64`: Absolute tolerance for convergence (default is 0)
  - `rtol::Float64`: Relative tolerance for convergence (default is 0 if atol > 0, otherwise √eps(Float64))
  - `check_convergence::Int`: Number of iterations between convergence checks (default is 10)
- - `maxiter::Int`: Maximum number of iterations (default is 100_000)
+ - `max_iter::Int`: Maximum number of iterations (default is 100_000)
  - `regularization::Bool`: Whether to add the regularization term to the returned distance (default is false)
 """
 function GenerativeModelProtocols.sinkhorn_distance(
@@ -82,7 +82,7 @@ function GenerativeModelProtocols.sinkhorn_distance(
     target_data::AbstractMatrix; 
     metric = Distances.Euclidean(), ε::Float64 = 0.05, alg = SinkhornGibbs(),
     atol::Float64 = 0.0, rtol::Float64 = atol > 0 ? 0 : √eps(Float64), 
-    check_convergence::Int = 10, maxiter::Int = 100_000, 
+    check_convergence::Int = 10, max_iter::Int = 100_000,
     regularization::Bool = false)
 
     num_samples = size(target_data, 2)
@@ -94,7 +94,7 @@ function GenerativeModelProtocols.sinkhorn_distance(
         atol              = atol, 
         rtol              = rtol, 
         check_convergence = check_convergence, 
-        maxiter           = maxiter,
+        max_iter           = max_iter,
         regularization    = regularization
     )
 end
@@ -106,7 +106,7 @@ end
         metric = Distances.Euclidean(), ε::Float64 = 0.05, 
         alg = SinkhornGibbs(), atol::Float64 = 0.0, 
         rtol::Float64 = atol > 0 ? 0 : √eps(Float64), 
-        check_convergence::Int = 10, maxiter::Int = 100_000,
+        check_convergence::Int = 10, max_iter::Int = 100_000,
         regularization::Bool = false)
 
 Calculates the Sinkhorn distance between synthetic data produced by the protocol 
@@ -122,14 +122,14 @@ and its training data.
  - `atol::Float64`: Absolute tolerance for convergence (default is 0)
  - `rtol::Float64`: Relative tolerance for convergence (default is 0 if atol > 0, otherwise √eps(Float64))
  - `check_convergence::Int`: Number of iterations between convergence checks (default is 10)
- - `maxiter::Int`: Maximum number of iterations (default is 100_000)
+ - `max_iter::Int`: Maximum number of iterations (default is 100_000)
  - `regularization::Bool`: Whether to add the regularization term to the returned distance (default is false)
 """
 function GenerativeModelProtocols.sinkhorn_distance(
     protocol::GenerativeModelProtocols.GenerativeModelProtocol; 
     metric = Distances.Euclidean(), ε::Float64 = 0.05, alg = SinkhornGibbs(),
     atol::Float64 = 0.0, rtol::Float64 = atol > 0 ? 0 : √eps(Float64), 
-    check_convergence::Int = 10, maxiter::Int = 100_000, 
+    check_convergence::Int = 10, max_iter::Int = 100_000,
     regularization::Bool = false)
 
     return GenerativeModelProtocols.sinkhorn_distance(
@@ -140,7 +140,7 @@ function GenerativeModelProtocols.sinkhorn_distance(
         atol              = atol,
         rtol              = rtol,
         check_convergence = check_convergence,
-        maxiter           = maxiter,
+        max_iter           = max_iter,
         regularization    = regularization
     )
 end
