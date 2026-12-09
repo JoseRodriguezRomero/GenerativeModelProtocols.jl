@@ -14,7 +14,7 @@ using DocStringExtensions
 
 using Compat: @compat
 
-export GenerativeModelProtocol, train!, categorize, encode, decode, input_size, latent_size
+export GenerativeModelProtocol, AbstractGenerativeModel, train!, categorize, encode, decode, input_size, latent_size
 
 abstract type AbstractGenerativeModel end
 abstract type AbstractCategoricalGenerativeModel <: AbstractGenerativeModel end
