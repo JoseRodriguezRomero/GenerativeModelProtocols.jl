@@ -88,4 +88,3 @@ function compatible_neural_network(network::NamedTuple)
 
     return false
 end
-

@@ -532,7 +532,14 @@ function _eval(model::GenerativeAdversarialNetwork)
 end
 
 function _categorize(model::GenerativeAdversarialNetwork, x::AbstractMatrix)::AbstractMatrix
-    return model.discriminator_network(x)
+    ps = model._ps_discriminator[].discriminator
+    st = model._st_discriminator[].discriminator
+
+    if _is_scan_tracing_input(x)
+        return first(_apply_chain(model.discriminator, ps, st, x))
+    end
+    
+    return first(model.discriminator(x, ps, st))
 end
 
 function _categorize(model::GenerativeAdversarialNetwork, x::AbstractVector)::AbstractVector

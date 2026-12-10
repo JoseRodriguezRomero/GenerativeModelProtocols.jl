@@ -227,15 +227,6 @@ function _precision(model::DiffusionModel)
     return _precision(model.denoiser_model)
 end
 
-function _scan(f, state::AbstractArray, scan_input::AbstractArray; input_axis::Int)
-    for i in axes(scan_input, input_axis)
-        state = f(state, selectdim(scan_input, input_axis, i))
-    end
-    return state
-end
-
-_is_scan_tracing_input(::Any) = false
-
 function forward_diffusion(model::DiffusionModel, x₀, t, rng)
     FP = _precision(model)
     β = FP.(model.β)

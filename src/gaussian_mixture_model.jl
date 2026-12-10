@@ -382,12 +382,25 @@ function _eval(model::GaussianMixtureModel)
     return _eval(model, 1)[:]
 end
 
+function _categorize_predictor(model::GaussianMixtureModel, x)
+    ps = model._ps[].predictor_network
+    st = model._st[].predictor_network
+
+    if _is_scan_tracing_input(x)
+        return first(_apply_chain(model.predictor_network, ps, st, x))
+    end
+    
+    return first(model.predictor_network(x, ps, st))
+end
+
 function _categorize(model::GaussianMixtureModel, x::AbstractMatrix)::AbstractMatrix 
     T = eltype(x)
-    return first(model.predictor_network(T.(x), model._ps[].predictor_network, model._st[].predictor_network))
+    pred_out = _categorize_predictor(model, T.(x))
+    return softmax(pred_out, dims=1)
 end
 
 function _categorize(model::GaussianMixtureModel, x::AbstractVector)::AbstractVector 
     T = eltype(x)
-    return first(model.predictor_network(T.(x), model._ps[].predictor_network, model._st[].predictor_network))
+    pred_out = _categorize_predictor(model, T.(x))
+    return softmax(pred_out, dims=1)
 end

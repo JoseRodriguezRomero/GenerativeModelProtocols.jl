@@ -555,7 +555,7 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
     latent_size = round(Int, _output_size(encoders[end]) / 2)
     T = eltype(x)
 
-    enc_out, st_new = _vae_apply_chain(encoders[1], ps.encoders[1], st.encoders[1], x)
+    enc_out, st_new = _apply_chain(encoders[1], ps.encoders[1], st.encoders[1], x)
     st_encoders_list = Any[st.encoders...]
     st_encoders_list[1] = st_new
     
@@ -567,7 +567,7 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
     if scan_encoders
         scan_input = hcat((_vae_flatten_parameters(ps.encoders[i]) for i in 2:num_latent_layers)...)
         z = _scan((z, p) -> begin
-            enc_out, _ = _vae_apply_chain_packed(
+            enc_out, _ = _apply_chain_packed(
                 encoders[end],
                 ps.encoders[end],
                 st.encoders[end],
@@ -579,7 +579,7 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
         end, z, scan_input; input_axis = 2)
     else
         for i in 2:num_latent_layers
-            enc_out, _ = _vae_apply_chain(encoders[i], ps.encoders[i], st.encoders[i], z)
+            enc_out, _ = _apply_chain(encoders[i], ps.encoders[i], st.encoders[i], z)
             μ = enc_out[1:latent_size, :]
             logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoders[i]), :])
             z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
@@ -620,52 +620,6 @@ function _vae_scan_hidden_layers_compatible(layers, params)
     return true
 end
 
-function _vae_apply_chain(chain, ps, st, x)
-    layers, params, states = Tuple(values(chain.layers)), Tuple(values(ps)), Tuple(values(st))
-    _vae_scan_hidden_layers_compatible(layers, params) || return chain(x, ps, st)
-
-    x, _ = layers[1](x, params[1], states[1])
-    hidden = 2:(length(layers) - 1)
-    inputs = hcat((_vae_flatten_parameters(params[i]) for i in hidden)...)
-    x = _scan(
-        (x, p) -> first(layers[2](x, _vae_unflatten_parameters(params[2], p), states[2])),
-        x,
-        inputs;
-        input_axis = 2,
-    )
-    return layers[end](x, params[end], states[end])
-end
-
-function _vae_apply_chain_packed(chain, ps, st, x, packed)
-    layers, params, states = Tuple(values(chain.layers)), Tuple(values(ps)), Tuple(values(st))
-    _vae_scan_hidden_layers_compatible(layers, params) ||
-        return chain(x, _vae_unflatten_parameters(ps, packed), st)
-
-    offset = Ref(1)
-    first_params = _vae_unflatten_parameters(params[1], packed, offset)
-    x, _ = layers[1](x, first_params, states[1])
-    hidden = 2:(length(layers) - 1)
-    layer_parameter_count = length(_vae_flatten_parameters(params[2]))
-    packed_hidden_size = layer_parameter_count * length(hidden)
-    scan_input = reshape(
-        packed[offset[]:(offset[] + packed_hidden_size - 1)],
-        layer_parameter_count,
-        length(hidden),
-    )
-    offset[] += packed_hidden_size
-    x = _scan(
-        (x, p) -> first(
-            layers[2](x, _vae_unflatten_parameters(params[2], p), states[2]),
-        ),
-        x,
-        scan_input;
-        input_axis = 2,
-    )
-
-    final_params = _vae_unflatten_parameters(params[end], packed, offset)
-    return layers[end](x, final_params, states[end])
-end
-
 function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
     num_latent_layers = length(decoders)
     latent_size =  _input_size(decoders[end])
@@ -675,7 +629,7 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
     if scan_decoders
         scan_input = hcat((_vae_flatten_parameters(ps.decoders[i]) for i in num_latent_layers:-1:2)...)
         z = _scan((z, p) -> begin
-            dec_out, _ = _vae_apply_chain_packed(
+            dec_out, _ = _apply_chain_packed(
                 decoders[end],
                 ps.decoders[end],
                 st.decoders[end],
@@ -688,14 +642,14 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
     else
         for i in 1:(num_latent_layers - 1)
             layer_idx = num_latent_layers - i + 1
-            dec_out, _ = _vae_apply_chain(decoders[layer_idx], ps.decoders[layer_idx], st.decoders[layer_idx], z)
+            dec_out, _ = _apply_chain(decoders[layer_idx], ps.decoders[layer_idx], st.decoders[layer_idx], z)
             μ = dec_out[1:latent_size, :]
             logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoders[layer_idx]), :])
             z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
         end
     end
 
-    out, _ = _vae_apply_chain(decoders[1], ps.decoders[1], st.decoders[1], z)
+    out, _ = _apply_chain(decoders[1], ps.decoders[1], st.decoders[1], z)
 
     return out, rng
 end

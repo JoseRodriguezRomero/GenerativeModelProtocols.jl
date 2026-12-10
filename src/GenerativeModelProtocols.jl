@@ -609,6 +609,7 @@ function Base.display(protocol::GenerativeModelProtocol)
 end
 
 # Auxiliary scripts
+include("auxiliary/lux.jl")
 include("auxiliary/activation_functions.jl")
 include("auxiliary/input_output_sizes.jl")
 include("auxiliary/printing.jl")
