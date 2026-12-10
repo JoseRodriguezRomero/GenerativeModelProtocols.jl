@@ -272,6 +272,23 @@ function _to_named_tuple(m::TabularDenoiser)
     )
 end
 
+function _scan_denoiser_layers(m, x, context, ps, step_layer)
+    layers, times = m.residual_layers, m.time_projection_layers
+    compatible = !isempty(layers) && hasproperty(ps.residual_layers[1], :bias) && hasproperty(ps.time_projection_layers[1], :bias) &&
+        all(layer -> typeof(layer) === typeof(layers[1]) && layer.activation === layers[1].activation, layers) &&
+        all(layer -> typeof(layer) === typeof(times[1]) && layer.activation === times[1].activation, times)
+    compatible || return foldl((x, i) -> step_layer(i, x)[1], eachindex(layers); init = x)
+
+    feature_layer, time_layer, feature_ps, time_ps = m.residual_layers[1], m.time_projection_layers[1], ps.residual_layers, ps.time_projection_layers
+    nw, nb, nt = length(feature_ps[1].weight), length(feature_ps[1].bias), length(time_ps[1].weight)
+    inputs = hcat((vcat(vec(feature_ps[i].weight), feature_ps[i].bias, vec(time_ps[i].weight), time_ps[i].bias) for i in eachindex(feature_ps))...)
+    return _scan((x, p) -> begin
+        h, t = feature_layer.activation.(reshape(p[1:nw], feature_layer.out_dims, feature_layer.in_dims) * x .+ p[(nw + 1):(nw + nb)]), time_layer.activation.(reshape(p[(nw + nb + 1):(nw + nb + nt)], time_layer.out_dims, time_layer.in_dims) * context .+ p[(nw + nb + nt + 1):end])
+        ndims(x) == 2 && ndims(t) == 1 && (t = reshape(t, :, 1))
+        h .+ t .+ x
+    end, x, inputs; input_axis = 2)
+end
+
 function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
     static_time_features = compute_sinusoidal_frequencies(t, m.T, m.max_period)
 
@@ -279,7 +296,6 @@ function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
     hidden_features, new_input_st = m.input_projection(x, ps.input_projection, st.input_projection)
     
     N = length(m.residual_layers)
-    layer_keys = keys(m.residual_layers)
 
     function step_layer(i, current_hidden)
         feature_layer = m.residual_layers[i]
@@ -301,24 +317,15 @@ function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
         return next_hidden, new_feat_st, new_time_proj_st
     end
 
-    feat_states = Vector{Any}(undef, N)
-    time_states = Vector{Any}(undef, N)
-
-    current_hidden = hidden_features
-    for i in 1:N
-        next_hidden, feat_st, time_st = step_layer(i, current_hidden)
-        feat_states[i] = feat_st 
-        time_states[i] = time_st
-        current_hidden = next_hidden
-    end
+    current_hidden = _scan_denoiser_layers(m, hidden_features, learned_time_context, ps, step_layer)
 
     out_features, new_out_st = m.output_projection(current_hidden, ps.output_projection, st.output_projection)
 
     updated_st = (
         time_embedding_mlp     = new_time_st,
         input_projection       = new_input_st,
-        residual_layers        = NamedTuple{layer_keys}(Tuple(feat_states)),
-        time_projection_layers = NamedTuple{layer_keys}(Tuple(time_states)),
+        residual_layers        = st.residual_layers,
+        time_projection_layers = st.time_projection_layers,
         output_projection      = new_out_st
     )
     

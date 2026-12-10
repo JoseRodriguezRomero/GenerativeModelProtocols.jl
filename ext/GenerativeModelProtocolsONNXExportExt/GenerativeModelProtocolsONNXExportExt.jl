@@ -6,12 +6,12 @@ import ONNXExport
 function GenerativeModelProtocols._scan(
     f,
     state::ONNXExport.ProbeArray,
-    scan_input::ONNXExport.ProbeArray;
+    scan_input::AbstractArray;
     input_axis::Int,
 )
     states, _ = ONNXExport.scan_onnx(
         (state,),
-        (scan_input,);
+        (ONNXExport.probe(scan_input),);
         scan_input_axes = (input_axis,),
         scan_output_axes = (1,),
         scan_output_directions = (false,),
