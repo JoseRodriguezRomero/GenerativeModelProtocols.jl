@@ -243,13 +243,16 @@ function compute_sinusoidal_frequencies(t, T::Int, max_period::AbstractFloat)
     half_dim = ceil(Int, T / 2.0)
     scale = log(max_period) / (half_dim - 1)
     
-    frequencies = similar(t, eltype(t), half_dim)
-    frequencies .= exp.(-(eltype(t).(0:(half_dim - 1))) .* scale)
+    frequencies = exp.(-(eltype(t).(0:(half_dim - 1))) .* scale)
     
-    scaled_time = t' .* frequencies
+    scaled_time = t isa Number ? t .* frequencies : t' .* frequencies
     sin_components = sin.(scaled_time)
     cos_components = cos.(scaled_time)
     
+    if t isa Number
+        return vcat(sin_components, cos_components)[1:T]
+    end
+
     return vcat(sin_components, cos_components)[1:T,:]
 end
 
@@ -290,6 +293,9 @@ function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
 
         transformed_features, new_feat_st = feature_layer(current_hidden, feature_layer_ps, feature_layer_st)
         time_bias_shift, new_time_proj_st = time_layer(learned_time_context, time_layer_ps, time_layer_st)
+        if ndims(current_hidden) == 2 && ndims(time_bias_shift) == 1
+            time_bias_shift = reshape(time_bias_shift, :, 1)
+        end
 
         next_hidden = transformed_features .+ time_bias_shift .+ current_hidden
         return next_hidden, new_feat_st, new_time_proj_st

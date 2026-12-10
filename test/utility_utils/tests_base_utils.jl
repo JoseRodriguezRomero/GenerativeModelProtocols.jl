@@ -155,6 +155,11 @@ function test_data_normalization(model)
     @test GenerativeModelProtocols._unscale_and_unshift(hybrid_protocol, shifted) ≈ training_data
     @test training_data[3, :] == ones(5)
 
+    zero_data = zeros(Float64, 3, 2)
+    unscaled_zero_data = GenerativeModelProtocols._unscale_and_unshift(hybrid_protocol, zero_data)
+    @test unscaled_zero_data[1:2, :] ≈ repeat(reshape(collect(hybrid_protocol.mean_training_data[1:2]), :, 1), 1, 2)
+    @test unscaled_zero_data[3, :] == zeros(Float32, 2)
+
     no_normalization_protocol = GenerativeModelProtocol(
         model,
         training_data;

@@ -1,0 +1,24 @@
+module GenerativeModelProtocolsONNXExportExt
+
+import GenerativeModelProtocols
+import ONNXExport
+
+function GenerativeModelProtocols._scan(
+    f,
+    state::ONNXExport.ProbeArray,
+    scan_input::ONNXExport.ProbeArray;
+    input_axis::Int,
+)
+    states, _ = ONNXExport.scan_onnx(
+        (state,),
+        (scan_input,);
+        scan_input_axes = (input_axis,),
+        scan_output_axes = (1,),
+        scan_output_directions = (false,),
+    ) do state, input
+        return f(state, input), fill(zero(eltype(state)))
+    end
+    return states[1]
+end
+
+end

@@ -290,8 +290,7 @@ function _generative_model(::VariationalAutoencoder)::GenerativeModel
 end
 
 function sample_latent(μ, σ, rng)
-    ϵ = similar(μ)
-    randn!(rng, ϵ)
+    ϵ = randn_like(rng, μ)
 
     return μ .+ σ .* ϵ, rng
 end
@@ -576,11 +575,11 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
     return z, rng
 end
 
-function _encode(model::VariationalAutoencoder, x::Matrix)
+function _encode(model::VariationalAutoencoder, x::AbstractMatrix)
     return first(_vae_encode(model.encoders, model._ps[], model._st[], x))
 end
 
-function _encode(model::VariationalAutoencoder, x::Vector)
+function _encode(model::VariationalAutoencoder, x::AbstractVector)
     return _encode(model, reshape(x, :, 1))[:]
 end
 
@@ -598,7 +597,7 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
         st_decoders_list[layer_idx] = st_new
         
         μ = dec_out[1:latent_size, :]
-        logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):end, :])
+        logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoders[layer_idx]), :])
         z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
     end
 
@@ -608,15 +607,15 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
     return out, rng
 end
 
-function _decode(model::VariationalAutoencoder, z::Matrix)
+function _decode(model::VariationalAutoencoder, z::AbstractMatrix)
     return first(_vae_decode(model.decoders, model._ps[], model._st[], z))
 end
 
-function _decode(model::VariationalAutoencoder, z::Vector)
+function _decode(model::VariationalAutoencoder, z::AbstractVector)
     return _decode(model, reshape(z,:,1))[:]
 end
 
-function _eval(model::VariationalAutoencoder, n_samples::Int)
+function _eval(model::VariationalAutoencoder, n_samples::Number)
     z = randn_like([_precision(model).(1.0)], (_latent_size(model), n_samples))
     return _decode(model, z)
 end

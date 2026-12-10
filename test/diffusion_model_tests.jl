@@ -1,4 +1,5 @@
 using Test
+using ONNXExport
 include("utility_utils/tests_base_utils.jl")
 
 @testset "DiffusionModel Tests" begin
@@ -53,6 +54,15 @@ include("utility_utils/tests_base_utils.jl")
 
         model = GenerativeModelProtocols.DiffusionModel(input_size, T)
         test_model_make_synthetic_data(model, input_size)
+    end
+
+    @testset "Compact ONNX Export" begin
+        model = GenerativeModelProtocols.DiffusionModel(2, 4)
+        protocol = GenerativeModelProtocol(model)
+        f(n) = protocol(n[1])
+
+        onnx_model = @test_logs ONNXExport.trace(f, TypeInfo(Int64, 1, :N))
+        @test any(node -> node.op_type == "Scan", onnx_model.graph.node)
     end
 
     @testset "Encode/Decode Test" begin
