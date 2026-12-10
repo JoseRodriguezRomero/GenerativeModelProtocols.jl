@@ -523,7 +523,7 @@ function _train!(protocol::GenerativeModelProtocol, model::GenerativeAdversarial
     return log_trace
 end
 
-function _eval(model::GenerativeAdversarialNetwork, n_samples::Int)
+function _eval(model::GenerativeAdversarialNetwork, n_samples::Number)
     return _eval(model.vae_model, n_samples)
 end
 
@@ -531,27 +531,27 @@ function _eval(model::GenerativeAdversarialNetwork)
     return _eval(model, 1)[:]
 end
 
-function _categorize(model::GenerativeAdversarialNetwork, x::Matrix)::Matrix
+function _categorize(model::GenerativeAdversarialNetwork, x::AbstractMatrix)::AbstractMatrix
     return model.discriminator_network(x)
 end
 
-function _categorize(model::GenerativeAdversarialNetwork, x::Vector)::Vector
+function _categorize(model::GenerativeAdversarialNetwork, x::AbstractVector)::AbstractVector
     return _categorize(model, reshape(x, :, 1))[:]
 end
 
-function _encode(model::GenerativeAdversarialNetwork, x::Matrix)::Matrix
+function _encode(model::GenerativeAdversarialNetwork, x::AbstractMatrix)::AbstractMatrix
     return _encode(model.vae_model, x)
 end
 
-function _encode(model::GenerativeAdversarialNetwork, x::Vector)::Vector
+function _encode(model::GenerativeAdversarialNetwork, x::AbstractVector)::AbstractVector
     return _encode(model, reshape(x, :, 1))[:]
 end
 
-function _decode(model::GenerativeAdversarialNetwork, z::Matrix)::Matrix
+function _decode(model::GenerativeAdversarialNetwork, z::AbstractMatrix)::AbstractMatrix
     return _decode(model.vae_model, z)
 end
 
-function _decode(model::GenerativeAdversarialNetwork, z::Vector)::Vector
+function _decode(model::GenerativeAdversarialNetwork, z::AbstractVector)::AbstractVector
     return _decode(model, reshape(z, :, 1))[:]
 end
 
