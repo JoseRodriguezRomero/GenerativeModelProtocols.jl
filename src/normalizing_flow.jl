@@ -220,25 +220,25 @@ function _precision(model::NormalizingFlow)
     return eltype(model._ps[].velocity_field.layer_1.weight)
 end
 
-function _encode(model::NormalizingFlow, x::Matrix; ode_solver = nothing, t_final::AbstractFloat = 0.0)
+function _encode(model::NormalizingFlow, x::AbstractMatrix; ode_solver = nothing, t_final::AbstractFloat = 0.0)
     T = _precision(model)
     return _normalizing_flow_ode_solve_reverse(x, model, ode_solver, T(t_final))
 end
 
-function _encode(model::NormalizingFlow, x::Vector; ode_solver = nothing, t_final::AbstractFloat = 0.0)
+function _encode(model::NormalizingFlow, x::AbstractVector; ode_solver = nothing, t_final::AbstractFloat = 0.0)
     return _encode(model, reshape(x, :, 1); ode_solver = ode_solver, t_final = t_final)[:]
 end
 
-function _decode(model::NormalizingFlow, z::Matrix; ode_solver = nothing, t_final::AbstractFloat = 1.0)
+function _decode(model::NormalizingFlow, z::AbstractMatrix; ode_solver = nothing, t_final::AbstractFloat = 1.0)
     T = _precision(model)
     return _normalizing_flow_ode_solve_forward(z, model, ode_solver, T(t_final))
 end
 
-function _decode(model::NormalizingFlow, z::Vector; ode_solver = nothing, t_final::AbstractFloat = 1.0)
+function _decode(model::NormalizingFlow, z::AbstractVector; ode_solver = nothing, t_final::AbstractFloat = 1.0)
     return _decode(model, reshape(z,:,1); ode_solver = ode_solver, t_final = t_final)[:]
 end
 
-function _eval(model::NormalizingFlow, n_samples::Int; ode_solver = nothing)
+function _eval(model::NormalizingFlow, n_samples::Number; ode_solver = nothing)
     x₀ = randn_like([_precision(model).(1.0)], (_latent_size(model), n_samples))
     return _normalizing_flow_ode_solve_forward(x₀, model, ode_solver)
 end

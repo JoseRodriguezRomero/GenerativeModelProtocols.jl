@@ -414,19 +414,17 @@ function _unscale_and_unshift(protocol::GenerativeModelProtocol, x::AbstractVect
     return _unscale_and_unshift(protocol, reshape(x, :, 1))[:]
 end
 
-function (protocol::GenerativeModelProtocol)(n_samples::Int; kwargs...)
-    return _unscale_and_unshift(protocol, _eval(protocol.model, n_samples; kwargs...))
-end
-
-function (protocol::GenerativeModelProtocol)(n_samples::Number; kwargs...)
-    (n_samples isa Integer || eltype(n_samples) <: Integer) ||
-        throw(ArgumentError("n_samples must be an integer."))
+function _eval(protocol::GenerativeModelProtocol, n_samples::Number; kwargs...)
     sample_count = n_samples isa Integer ? Int(n_samples) : n_samples
     return _unscale_and_unshift(protocol, _eval(protocol.model, sample_count; kwargs...))
 end
 
+function (protocol::GenerativeModelProtocol)(n_samples::Int; kwargs...)
+    return _eval(protocol, n_samples; kwargs...)
+end
+
 function (protocol::GenerativeModelProtocol)(; kwargs...)
-    return _unscale_and_unshift(protocol, _eval(protocol.model, kwargs...))
+    return _unscale_and_unshift(protocol, _eval(protocol.model; kwargs...))
 end
 
 function (protocol::GenerativeModelProtocol)(category_index::Int, n_samples::Int)
