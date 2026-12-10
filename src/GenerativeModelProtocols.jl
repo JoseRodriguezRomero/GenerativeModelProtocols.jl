@@ -383,14 +383,15 @@ function _precision(protocol::GenerativeModelProtocol)
 end
 
 function _shift_and_scale(protocol::GenerativeModelProtocol, x::AbstractMatrix)
-    result = copy(_precision(protocol).(x))
-    for i in axes(result, 1)
-        if protocol.normalize_data[i]
-            result[i, :] .= (result[i, :] .- protocol.mean_training_data[i]) ./ sqrt(protocol.var_training_data[i])
-        end
+    T = _precision(protocol)
+    result = T.(x)
+    if !any(protocol.normalize_data)
+        return result
     end
 
-    return result
+    shifts = T[protocol.normalize_data[i] ? protocol.mean_training_data[i] : zero(T) for i in eachindex(protocol.normalize_data)]
+    scales = T[protocol.normalize_data[i] ? sqrt(protocol.var_training_data[i]) : one(T) for i in eachindex(protocol.normalize_data)]
+    return (result .- reshape(shifts, :, 1)) ./ reshape(scales, :, 1)
 end
 
 function _shift_and_scale(protocol::GenerativeModelProtocol, x::AbstractVector)

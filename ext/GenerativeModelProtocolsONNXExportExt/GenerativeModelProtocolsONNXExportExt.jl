@@ -3,6 +3,8 @@ module GenerativeModelProtocolsONNXExportExt
 import GenerativeModelProtocols
 import ONNXExport
 
+GenerativeModelProtocols._is_scan_tracing_input(::ONNXExport.ProbeArray) = true
+
 function GenerativeModelProtocols._scan(
     f,
     state::ONNXExport.ProbeArray,

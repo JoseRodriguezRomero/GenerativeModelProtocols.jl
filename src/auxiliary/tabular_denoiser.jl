@@ -260,6 +260,28 @@ function _precision(m::TabularDenoiser)
     return eltype(m._ps[].input_projection.weight)
 end
 
+function _tabular_time_embedding(chain, x, ps, st, use_scan)
+    use_scan || return chain(x, ps, st)
+    layers, params, states = Tuple(values(chain.layers)), Tuple(values(ps)), Tuple(values(st))
+    length(layers) > 3 || return chain(x, ps, st)
+    hidden_layers, hidden_params = layers[2:(end - 1)], params[2:(end - 1)]
+    compatible = all(layer -> layer isa Dense, layers) && all(isempty, states) &&
+        all(p -> hasproperty(p, :weight) && hasproperty(p, :bias), hidden_params) &&
+        all(layer -> typeof(layer) === typeof(layers[2]) && layer.activation === layers[2].activation &&
+            layer.in_dims == layers[2].in_dims && layer.out_dims == layers[2].out_dims, hidden_layers)
+    compatible || return chain(x, ps, st)
+
+    x, _ = layers[1](x, params[1], states[1])
+    nw = length(params[2].weight)
+    inputs = hcat((vcat(vec(p.weight), p.bias) for p in hidden_params)...)
+    x = _scan((x, p) -> first(layers[2](x, (
+        weight = reshape(p[1:nw], size(params[2].weight)),
+        bias = p[(nw + 1):end],
+    ), states[2])), x, inputs; input_axis = 2)
+    out, _ = layers[end](x, params[end], states[end])
+    return out, st
+end
+
 function _to_named_tuple(m::TabularDenoiser)
     return (
         T                      = m.T,
@@ -274,6 +296,7 @@ end
 
 function _scan_denoiser_layers(m, x, context, ps, step_layer)
     layers, times = m.residual_layers, m.time_projection_layers
+    !_is_scan_tracing_input(x) && return foldl((x, i) -> step_layer(i, x)[1], eachindex(layers); init = x)
     compatible = !isempty(layers) && hasproperty(ps.residual_layers[1], :bias) && hasproperty(ps.time_projection_layers[1], :bias) &&
         all(layer -> typeof(layer) === typeof(layers[1]) && layer.activation === layers[1].activation, layers) &&
         all(layer -> typeof(layer) === typeof(times[1]) && layer.activation === times[1].activation, times)
@@ -292,7 +315,7 @@ end
 function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
     static_time_features = compute_sinusoidal_frequencies(t, m.T, m.max_period)
 
-    learned_time_context, new_time_st = m.time_embedding_mlp(static_time_features, ps.time_embedding_mlp, st.time_embedding_mlp)
+    learned_time_context, new_time_st = _tabular_time_embedding(m.time_embedding_mlp, static_time_features, ps.time_embedding_mlp, st.time_embedding_mlp, _is_scan_tracing_input(x))
     hidden_features, new_input_st = m.input_projection(x, ps.input_projection, st.input_projection)
     
     N = length(m.residual_layers)

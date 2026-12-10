@@ -234,6 +234,8 @@ function _scan(f, state::AbstractArray, scan_input::AbstractArray; input_axis::I
     return state
 end
 
+_is_scan_tracing_input(::Any) = false
+
 function forward_diffusion(model::DiffusionModel, x₀, t, rng)
     FP = _precision(model)
     β = FP.(model.β)

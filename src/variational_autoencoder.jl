@@ -560,16 +560,24 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
     st_encoders_list[1] = st_new
     
     mu = enc_out[1:latent_size, :]
-    logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):end, :])
+    logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoders[1]), :])
     z, rng = sample_latent(mu, exp.(logσ² .* T(0.5)), rng)
     
-    for i in 2:num_latent_layers
-        enc_out, st_new = encoders[i](z, ps.encoders[i], st.encoders[i])
-        st_encoders_list[i] = st_new
-        
-        mu = enc_out[1:latent_size, :]
-        logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):end, :])
-        z, rng = sample_latent(mu, exp.(logσ² .* T(0.5)), rng)
+    scan_encoders = num_latent_layers > 1 && all(i -> typeof(encoders[i]) === typeof(encoders[end]), 2:num_latent_layers)
+    if scan_encoders
+        scan_input = hcat((_vae_flatten_parameters(ps.encoders[i]) for i in 2:num_latent_layers)...)
+        z = _scan((z, p) -> begin
+            enc_out, _ = encoders[end](z, _vae_unflatten_parameters(ps.encoders[end], p), st.encoders[end])
+            μ, logσ² = enc_out[1:latent_size, :], _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoders[end]), :])
+            first(sample_latent(μ, exp.(logσ² .* T(0.5)), rng))
+        end, z, scan_input; input_axis = 2)
+    else
+        for i in 2:num_latent_layers
+            enc_out, _ = encoders[i](z, ps.encoders[i], st.encoders[i])
+            μ = enc_out[1:latent_size, :]
+            logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoders[i]), :])
+            z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
+        end
     end
 
     return z, rng
@@ -583,26 +591,50 @@ function _encode(model::VariationalAutoencoder, x::AbstractVector)
     return _encode(model, reshape(x, :, 1))[:]
 end
 
+_vae_flatten_parameters(ps) = ps isa NamedTuple ? vcat((_vae_flatten_parameters(p) for p in values(ps))...) : vec(ps)
+_vae_unflatten_parameters(ps, packed, offset = Ref(1)) = ps isa NamedTuple ? NamedTuple{keys(ps)}(map(p -> _vae_unflatten_parameters(p, packed, offset), values(ps))) : (n = length(ps); value = reshape(packed[offset[]:(offset[] + n - 1)], size(ps)); offset[] += n; value)
+
+function _vae_apply_chain(chain, ps, st, x)
+    layers, params, states = Tuple(values(chain.layers)), Tuple(values(ps)), Tuple(values(st))
+    length(layers) == 1 && return layers[1](x, params[1], states[1])
+    x, _ = layers[1](x, params[1], states[1])
+    hidden = 2:(length(layers) - 1)
+    scan_hidden = length(layers) > 3 && all(i -> layers[i] isa Dense && typeof(layers[i]) === typeof(layers[2]) && layers[i].activation === layers[2].activation, hidden)
+    if scan_hidden
+        inputs = hcat((_vae_flatten_parameters(params[i]) for i in hidden)...)
+        x = _scan((x, p) -> first(layers[2](x, _vae_unflatten_parameters(params[2], p), states[2])), x, inputs; input_axis = 2)
+    else
+        for i in hidden
+            x, _ = layers[i](x, params[i], states[i])
+        end
+    end
+    return layers[end](x, params[end], states[end])
+end
+
 function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
     num_latent_layers = length(decoders)
     latent_size =  _input_size(decoders[end])
     T = eltype(z)
 
-    st_decoders_list = Any[st.decoders...]
-
-    for i in 1:(num_latent_layers - 1)
-        layer_idx = num_latent_layers - i + 1
-        
-        dec_out, st_new = decoders[layer_idx](z, ps.decoders[layer_idx], st.decoders[layer_idx])
-        st_decoders_list[layer_idx] = st_new
-        
-        μ = dec_out[1:latent_size, :]
-        logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoders[layer_idx]), :])
-        z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
+    scan_decoders = num_latent_layers > 1 && all(i -> typeof(decoders[i]) === typeof(decoders[end]), 2:num_latent_layers)
+    if scan_decoders
+        scan_input = hcat((_vae_flatten_parameters(ps.decoders[i]) for i in num_latent_layers:-1:2)...)
+        z = _scan((z, p) -> begin
+            dec_out, _ = _vae_apply_chain(decoders[end], _vae_unflatten_parameters(ps.decoders[end], p), st.decoders[end], z)
+            μ, logσ² = dec_out[1:latent_size, :], _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoders[end]), :])
+            first(sample_latent(μ, exp.(logσ² .* T(0.5)), rng))
+        end, z, scan_input; input_axis = 2)
+    else
+        for i in 1:(num_latent_layers - 1)
+            layer_idx = num_latent_layers - i + 1
+            dec_out, _ = _vae_apply_chain(decoders[layer_idx], ps.decoders[layer_idx], st.decoders[layer_idx], z)
+            μ = dec_out[1:latent_size, :]
+            logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoders[layer_idx]), :])
+            z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
+        end
     end
 
-    out, st_new = decoders[1](z, ps.decoders[1], st.decoders[1])
-    st_decoders_list[1] = st_new
+    out, _ = _vae_apply_chain(decoders[1], ps.decoders[1], st.decoders[1], z)
 
     return out, rng
 end
