@@ -52,7 +52,7 @@ jobs:
 
       - uses: julia-actions/cache@v3
 
-      - name: Resolve Manifest
+      - name: Resolve Manifest and Install ONNXExport
         shell: julia --color=yes {0}
         run: |
           using Pkg
@@ -64,6 +64,7 @@ jobs:
           end
 
           Pkg.activate(".")
+          Pkg.add(Pkg.PackageSpec(url = "https://github.com/martinkjlarsson/ONNXExport.jl"))
           Pkg.resolve()
           Pkg.instantiate()
 

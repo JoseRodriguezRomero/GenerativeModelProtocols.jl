@@ -156,4 +156,16 @@ include("utility_utils/tests_base_utils.jl")
 
         remove_file(save_path)
     end
+
+    @testset "ONNX Exporting Test" begin
+        input_size = 3
+        latent_dim = 2
+        latent_layers = 2
+
+        model = GenerativeModelProtocols.VariationalAutoencoder(input_size, latent_dim, latent_layers)
+        test_model_onnx_export("nf.onnx", model)
+        test_model_onnx_export("nf_encode.onnx", model, :encode, true)
+        test_model_onnx_export("nf_decode.onnx", model, :decode, true)
+        test_model_onnx_export("nf_categorize.onnx", model, :categorize, false)
+    end
 end

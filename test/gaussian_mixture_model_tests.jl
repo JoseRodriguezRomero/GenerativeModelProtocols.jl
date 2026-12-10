@@ -114,4 +114,15 @@ include("utility_utils/tests_base_utils.jl")
 
         remove_file(save_path)
     end
+
+    @testset "ONNX Exporting Test" begin
+        k = 15
+        input_size = 3
+
+        model = GenerativeModelProtocols.GaussianMixtureModel(input_size, k)
+        test_model_onnx_export("gmm.onnx", model)
+        test_model_onnx_export("gmm_encode.onnx", model, :encode, false)
+        test_model_onnx_export("gmm_decode.onnx", model, :decode, false)
+        test_model_onnx_export("gmm_categorize.onnx", model, :categorize, true)
+    end
 end

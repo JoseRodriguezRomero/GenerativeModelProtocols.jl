@@ -8,6 +8,8 @@ using Tulip
 using Distances
 using OptimalTransport
 
+using ONNXExport
+
 function make_test_train_data(num_samples)
     t = (2.0*π) .* rand(Float32,num_samples)
 
@@ -260,6 +262,22 @@ function test_model_save(save_path::String, model::GenerativeModelProtocols.Abst
     loaded_protocol, loaded_metadata = GenerativeModelProtocols.load(save_path, test_train_data)
     @test loaded_protocol isa GenerativeModelProtocols.GenerativeModelProtocol
     @test Dict(pairs(loaded_metadata)) == Dict(Symbol(k) => v for (k, v) in pairs(metadata))
+end
+
+function test_model_onnx_export(save_path::String, model::GenerativeModelProtocols.AbstractGenerativeModel)
+    ONNXExport.save(save_path, GenerativeModelProtocol(model))
+    @test check_file_size(save_path)
+    remove_file(save_path)
+end
+
+function test_model_onnx_export(save_path::String, model::GenerativeModelProtocols.AbstractGenerativeModel, f::Symbol, should_pass::Bool)
+    if should_pass
+        ONNXExport.save(save_path, GenerativeModelProtocol(model), f)
+        @test check_file_size(save_path)
+        remove_file(save_path)
+    else
+        @test_throws Exception ONNXExport.save(save_path, GenerativeModelProtocol(model), f)
+    end
 end
 
 # DiffusionModel Utils
