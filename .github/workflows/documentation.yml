@@ -28,8 +28,10 @@ jobs:
         shell: julia --color=yes --project=docs {0}
         run: |
           using Pkg
-          Pkg.develop(PackageSpec(path=pwd()))
-          Pkg.develop(PackageSpec(path="ONNXExport.jl"))
+          Pkg.develop([
+              PackageSpec(path=pwd()),
+              PackageSpec(path="ONNXExport.jl"),
+          ])
           Pkg.instantiate()
       - name: Build and deploy
         run: julia --color=yes --project=docs docs/make.jl
