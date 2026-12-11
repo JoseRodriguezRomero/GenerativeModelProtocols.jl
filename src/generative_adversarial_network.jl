@@ -238,11 +238,16 @@ function _gan_grad_penalty(
     )
     objective = x -> sum(stateful_discriminator(x))
 
-    grads, = Enzyme.gradient(
-        Enzyme.Reverse,
-        Enzyme.Const(objective),
-        interpolates
-    )
+    previous_logger = Base.CoreLogging.global_logger(Base.CoreLogging.NullLogger())
+    grads, = try
+        Enzyme.gradient(
+            Enzyme.Reverse,
+            Enzyme.Const(objective),
+            interpolates,
+        )
+    finally
+        Base.CoreLogging.global_logger(previous_logger)
+    end
 
     grad_norms = sqrt.(sum(abs2, grads, dims=1) .+ T(1.0E-8))
 
@@ -523,7 +528,7 @@ function _train!(protocol::GenerativeModelProtocol, model::GenerativeAdversarial
     return log_trace
 end
 
-function _eval(model::GenerativeAdversarialNetwork, n_samples::Int)
+function _eval(model::GenerativeAdversarialNetwork, n_samples::Number)
     return _eval(model.vae_model, n_samples)
 end
 
@@ -531,27 +536,34 @@ function _eval(model::GenerativeAdversarialNetwork)
     return _eval(model, 1)[:]
 end
 
-function _categorize(model::GenerativeAdversarialNetwork, x::Matrix)::Matrix
-    return model.discriminator_network(x)
+function _categorize(model::GenerativeAdversarialNetwork, x::AbstractMatrix)::AbstractMatrix
+    ps = model._ps_discriminator[].discriminator
+    st = model._st_discriminator[].discriminator
+
+    if _is_scan_tracing_input(x)
+        return first(_apply_chain(model.discriminator, ps, st, x))
+    end
+    
+    return first(model.discriminator(x, ps, st))
 end
 
-function _categorize(model::GenerativeAdversarialNetwork, x::Vector)::Vector
+function _categorize(model::GenerativeAdversarialNetwork, x::AbstractVector)::AbstractVector
     return _categorize(model, reshape(x, :, 1))[:]
 end
 
-function _encode(model::GenerativeAdversarialNetwork, x::Matrix)::Matrix
+function _encode(model::GenerativeAdversarialNetwork, x::AbstractMatrix)::AbstractMatrix
     return _encode(model.vae_model, x)
 end
 
-function _encode(model::GenerativeAdversarialNetwork, x::Vector)::Vector
+function _encode(model::GenerativeAdversarialNetwork, x::AbstractVector)::AbstractVector
     return _encode(model, reshape(x, :, 1))[:]
 end
 
-function _decode(model::GenerativeAdversarialNetwork, z::Matrix)::Matrix
+function _decode(model::GenerativeAdversarialNetwork, z::AbstractMatrix)::AbstractMatrix
     return _decode(model.vae_model, z)
 end
 
-function _decode(model::GenerativeAdversarialNetwork, z::Vector)::Vector
+function _decode(model::GenerativeAdversarialNetwork, z::AbstractVector)::AbstractVector
     return _decode(model, reshape(z, :, 1))[:]
 end
 

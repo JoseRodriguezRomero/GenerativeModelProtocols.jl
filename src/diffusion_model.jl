@@ -330,48 +330,76 @@ function _train!(protocol::GenerativeModelProtocol, model::DiffusionModel;
     return log_trace
 end
 
-function _encode(model::DiffusionModel, x::Matrix)::Matrix
+function _encode(model::DiffusionModel, x::AbstractMatrix)::AbstractMatrix
     z, _, _ = forward_diffusion(model, x, model.denoiser_model.T, Random.default_rng())
     return z
 end
 
-function _encode(model::DiffusionModel, x::Vector)::Vector
+function _encode(model::DiffusionModel, x::AbstractVector)::AbstractVector
     return _encode(model, reshape(x, :, 1))[:]
 end
 
-function _decode(model::DiffusionModel, z::Matrix)::Matrix
+function _decode(model::DiffusionModel, z::AbstractMatrix, noise = nothing)::AbstractMatrix
     FP = _precision(model)
-
-    β = FP.(model.β)
-    α = FP(1.0) .- β
+    num_features = size(z, 1)
+    num_steps = model.denoiser_model.T
+    β = collect(FP.(model.β))
+    α = FP(1) .- β
     ᾱ = cumprod(α)
 
     x = z
-    for t in model.denoiser_model.T:-1:1
-        t_batch = FP.(fill(t, size(z, 2)))
-        ϵ_pred = model.denoiser_model(x, t_batch)
-        x_mean = (x .- (β[t] / sqrt(FP(1.0) - ᾱ[t])) .* ϵ_pred) ./ sqrt(α[t]) 
-        
-        if t > 1
-            σ_t = sqrt(β[t] * (FP(1.0) - ᾱ[t-1]) / (FP(1.0) - ᾱ[t]))
-            x = FP.(x_mean .+ σ_t .* randn_like(x, FP, size(x)))
-        else
-            x = FP.(x_mean)
-        end
+    if num_steps > 1
+        timesteps = collect(FP, num_steps:-1:2)
+        coefficients = β[num_steps:-1:2] ./
+            sqrt.(FP(1) .- ᾱ[num_steps:-1:2])
+        denominators = sqrt.(α[num_steps:-1:2])
+        sigmas = sqrt.(
+            β[num_steps:-1:2] .*
+            (FP(1) .- ᾱ[(num_steps - 1):-1:1]) ./
+            (FP(1) .- ᾱ[num_steps:-1:2])
+        )
+
+        noise_steps = isnothing(noise) ?
+            randn_like(z, FP, (num_features, size(z, 2), num_steps - 1)) :
+            noise[:, :, num_steps:-1:2]
+        reference = noise_steps[1:1, :, :]
+        expand_values(values) = reshape(FP.(values), 1, 1, num_steps - 1)
+        constant_plane(values) = reference .- reference .+ expand_values(values)
+        scan_input = cat(
+            constant_plane(timesteps),
+            constant_plane(coefficients),
+            constant_plane(denominators),
+            constant_plane(sigmas),
+            noise_steps;
+            dims = 1,
+        )
+
+        x = _scan((state, input) -> begin
+            timestep = FP(input[1, 1])
+            coefficient = FP(input[2, 1])
+            denominator = FP(input[3, 1])
+            sigma = FP(input[4, 1])
+            epsilon = input[5:(num_features + 4), :]
+            epsilon_pred = model.denoiser_model(state, timestep)
+            return FP.((state .- coefficient .* epsilon_pred) ./ denominator .+ sigma .* epsilon)
+        end, x, scan_input; input_axis = 3)
     end
-    
-    return x
+
+    coefficient = β[1] / sqrt(FP(1) - ᾱ[1])
+    epsilon_pred = model.denoiser_model(x, FP(1))
+    return FP.((x .- coefficient .* epsilon_pred) ./ sqrt(α[1]))
 end
 
-function _decode(model::DiffusionModel, z::Vector)::Vector
+function _decode(model::DiffusionModel, z::AbstractVector)::AbstractVector
     return _decode(model, reshape(z, :, 1))[:]
 end
 
-function _eval(model::DiffusionModel, n_samples::Int)
+function _eval(model::DiffusionModel, n_samples::Number)
+    FP = _precision(model)
     num_features = _output_size(model.denoiser_model.output_projection)
-    z = randn_like([_precision(model).(1.0)], (num_features, n_samples))
-    
-    return _decode(model, z)
+    num_steps = model.denoiser_model.T
+    noise = randn_like([FP(1)], (num_features, n_samples, num_steps))
+    return _decode(model, noise[:, :, 1], noise)
 end
 
 function _eval(model::DiffusionModel)

@@ -40,6 +40,12 @@ extensions. Loading [`FileIO.jl`](https://github.com/juliaio/fileio.jl) and
 [`HDF5.jl`](https://github.com/JuliaIO/HDF5.jl) in your environment 
 automatically enables the [HDF5](https://hdfgroup.org) storage backend.
 
+Loading [`ONNXExport.jl`](https://github.com/martinkjlarsson/ONNXExport.jl) 
+enables ONNX export for supported generative protocols. Use 
+`ONNXExport.save(file_name, protocol)` to export a complete protocol, or
+pass `:encode`, `:decode`, or `:categorize` when exporting a specific operation
+is supported.
+
 ## Supported Architectures
 
 While the library includes built-in implementations of popular generative 

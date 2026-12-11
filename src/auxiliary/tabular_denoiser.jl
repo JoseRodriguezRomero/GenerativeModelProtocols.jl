@@ -243,18 +243,63 @@ function compute_sinusoidal_frequencies(t, T::Int, max_period::AbstractFloat)
     half_dim = ceil(Int, T / 2.0)
     scale = log(max_period) / (half_dim - 1)
     
-    frequencies = similar(t, eltype(t), half_dim)
-    frequencies .= exp.(-(eltype(t).(0:(half_dim - 1))) .* scale)
+    frequencies = exp.(-(eltype(t).(0:(half_dim - 1))) .* scale)
     
-    scaled_time = t' .* frequencies
+    scaled_time = t isa Number ? t .* frequencies : t' .* frequencies
     sin_components = sin.(scaled_time)
     cos_components = cos.(scaled_time)
     
+    if t isa Number
+        return vcat(sin_components, cos_components)[1:T]
+    end
+
     return vcat(sin_components, cos_components)[1:T,:]
 end
 
 function _precision(m::TabularDenoiser)
     return eltype(m._ps[].input_projection.weight)
+end
+
+function _tabular_time_embedding(chain, x, ps, st, use_scan)
+    use_scan || return chain(x, ps, st)
+    layers = Tuple(values(chain.layers))
+    params = Tuple(values(ps))
+    states = Tuple(values(st))
+    length(layers) > 3 || return chain(x, ps, st)
+
+    hidden_layers = layers[2:(end - 1)]
+    hidden_params = params[2:(end - 1)]
+    reference_layer = layers[2]
+    compatible = all(layer -> layer isa Dense, layers) &&
+        all(isempty, states) &&
+        all(p -> hasproperty(p, :weight) && hasproperty(p, :bias), hidden_params) &&
+        all(
+            layer -> typeof(layer) === typeof(reference_layer) &&
+                layer.activation === reference_layer.activation &&
+                layer.in_dims == reference_layer.in_dims &&
+                layer.out_dims == reference_layer.out_dims,
+            hidden_layers,
+        )
+    compatible || return chain(x, ps, st)
+
+    x, _ = first(layers)(x, first(params), first(states))
+    reference_params = params[2]
+    num_weights = length(reference_params.weight)
+    packed_params = hcat((
+        vcat(vec(p.weight), p.bias) for p in hidden_params
+    )...)
+
+    function scan_layer(state, packed)
+        layer_params = (
+            weight = reshape(packed[1:num_weights], size(reference_params.weight)),
+            bias = packed[(num_weights + 1):end],
+        )
+        return first(reference_layer(state, layer_params, states[2]))
+    end
+
+    x = _scan(scan_layer, x, packed_params; input_axis = 2)
+    out, _ = last(layers)(x, last(params), last(states))
+    return out, st
 end
 
 function _to_named_tuple(m::TabularDenoiser)
@@ -269,14 +314,74 @@ function _to_named_tuple(m::TabularDenoiser)
     )
 end
 
+function _scan_denoiser_layers(m, x, context, ps, step_layer)
+    layers, times = m.residual_layers, m.time_projection_layers
+    fallback = () -> foldl((state, i) -> step_layer(i, state)[1], eachindex(layers); init = x)
+    _is_scan_tracing_input(x) || return fallback()
+
+    compatible = !isempty(layers) &&
+        hasproperty(ps.residual_layers[1], :bias) &&
+        hasproperty(ps.time_projection_layers[1], :bias) &&
+        all(
+            layer -> typeof(layer) === typeof(layers[1]) &&
+                layer.activation === layers[1].activation,
+            layers,
+        ) &&
+        all(
+            layer -> typeof(layer) === typeof(times[1]) &&
+                layer.activation === times[1].activation,
+            times,
+        )
+    compatible || return fallback()
+
+    feature_layer, time_layer = first(layers), first(times)
+    feature_ps, time_ps = ps.residual_layers, ps.time_projection_layers
+    num_feature_weights = length(feature_ps[1].weight)
+    num_feature_biases = length(feature_ps[1].bias)
+    num_time_weights = length(time_ps[1].weight)
+    inputs = hcat((
+        vcat(
+            vec(feature_ps[i].weight),
+            feature_ps[i].bias,
+            vec(time_ps[i].weight),
+            time_ps[i].bias,
+        )
+        for i in eachindex(feature_ps)
+    )...)
+
+    scan_layer = function (state, p)
+        feature_weights = reshape(
+            p[1:num_feature_weights],
+            feature_layer.out_dims,
+            feature_layer.in_dims,
+        )
+        feature_bias = p[
+            (num_feature_weights + 1):(num_feature_weights + num_feature_biases)
+        ]
+        time_weight_start = num_feature_weights + num_feature_biases + 1
+        time_weights = reshape(
+            p[time_weight_start:(time_weight_start + num_time_weights - 1)],
+            time_layer.out_dims,
+            time_layer.in_dims,
+        )
+        time_bias = p[(time_weight_start + num_time_weights):end]
+
+        h = feature_layer.activation.(feature_weights * state .+ feature_bias)
+        t = time_layer.activation.(time_weights * context .+ time_bias)
+        ndims(state) == 2 && ndims(t) == 1 && (t = reshape(t, :, 1))
+        return h .+ t .+ state
+    end
+
+    return _scan(scan_layer, x, inputs; input_axis = 2)
+end
+
 function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
     static_time_features = compute_sinusoidal_frequencies(t, m.T, m.max_period)
 
-    learned_time_context, new_time_st = m.time_embedding_mlp(static_time_features, ps.time_embedding_mlp, st.time_embedding_mlp)
+    learned_time_context, new_time_st = _tabular_time_embedding(m.time_embedding_mlp, static_time_features, ps.time_embedding_mlp, st.time_embedding_mlp, _is_scan_tracing_input(x))
     hidden_features, new_input_st = m.input_projection(x, ps.input_projection, st.input_projection)
     
     N = length(m.residual_layers)
-    layer_keys = keys(m.residual_layers)
 
     function step_layer(i, current_hidden)
         feature_layer = m.residual_layers[i]
@@ -290,29 +395,23 @@ function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
 
         transformed_features, new_feat_st = feature_layer(current_hidden, feature_layer_ps, feature_layer_st)
         time_bias_shift, new_time_proj_st = time_layer(learned_time_context, time_layer_ps, time_layer_st)
+        if ndims(current_hidden) == 2 && ndims(time_bias_shift) == 1
+            time_bias_shift = reshape(time_bias_shift, :, 1)
+        end
 
         next_hidden = transformed_features .+ time_bias_shift .+ current_hidden
         return next_hidden, new_feat_st, new_time_proj_st
     end
 
-    feat_states = Vector{Any}(undef, N)
-    time_states = Vector{Any}(undef, N)
-
-    current_hidden = hidden_features
-    for i in 1:N
-        next_hidden, feat_st, time_st = step_layer(i, current_hidden)
-        feat_states[i] = feat_st 
-        time_states[i] = time_st
-        current_hidden = next_hidden
-    end
+    current_hidden = _scan_denoiser_layers(m, hidden_features, learned_time_context, ps, step_layer)
 
     out_features, new_out_st = m.output_projection(current_hidden, ps.output_projection, st.output_projection)
 
     updated_st = (
         time_embedding_mlp     = new_time_st,
         input_projection       = new_input_st,
-        residual_layers        = NamedTuple{layer_keys}(Tuple(feat_states)),
-        time_projection_layers = NamedTuple{layer_keys}(Tuple(time_states)),
+        residual_layers        = st.residual_layers,
+        time_projection_layers = st.time_projection_layers,
         output_projection      = new_out_st
     )
     

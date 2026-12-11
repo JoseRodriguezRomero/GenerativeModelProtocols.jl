@@ -382,42 +382,49 @@ function _precision(protocol::GenerativeModelProtocol)
     return _precision(protocol.model)
 end
 
-function _shift_and_scale(protocol::GenerativeModelProtocol, x::Matrix)
-    result = copy(_precision(protocol).(x))
-    for i in axes(result, 1)
-        if protocol.normalize_data[i]
-            result[i, :] .= (result[i, :] .- protocol.mean_training_data[i]) ./ sqrt(protocol.var_training_data[i])
-        end
+function _shift_and_scale(protocol::GenerativeModelProtocol, x::AbstractMatrix)
+    T = _precision(protocol)
+    result = T.(x)
+    if !any(protocol.normalize_data)
+        return result
     end
 
-    return result
+    shifts = T[protocol.normalize_data[i] ? protocol.mean_training_data[i] : zero(T) for i in eachindex(protocol.normalize_data)]
+    scales = T[protocol.normalize_data[i] ? sqrt(protocol.var_training_data[i]) : one(T) for i in eachindex(protocol.normalize_data)]
+    return (result .- reshape(shifts, :, 1)) ./ reshape(scales, :, 1)
 end
 
-function _shift_and_scale(protocol::GenerativeModelProtocol, x::Vector)
+function _shift_and_scale(protocol::GenerativeModelProtocol, x::AbstractVector)
     return _shift_and_scale(protocol, reshape(x, :, 1))[:]
 end
 
-function _unscale_and_unshift(protocol::GenerativeModelProtocol, x::Matrix)
-    result = copy(_precision(protocol).(x))
-    for i in axes(result, 1)
-        if protocol.normalize_data[i]
-            result[i, :] .= (result[i, :] .* sqrt(protocol.var_training_data[i])) .+ protocol.mean_training_data[i]
-        end
+function _unscale_and_unshift(protocol::GenerativeModelProtocol, x::AbstractMatrix)
+    T = _precision(protocol)
+    result = T.(x)
+    if !any(protocol.normalize_data)
+        return result
     end
 
-    return result
+    scales = T[protocol.normalize_data[i] ? sqrt(protocol.var_training_data[i]) : one(T) for i in eachindex(protocol.normalize_data)]
+    shifts = T[protocol.normalize_data[i] ? protocol.mean_training_data[i] : zero(T) for i in eachindex(protocol.normalize_data)]
+    return result .* reshape(scales, :, 1) .+ reshape(shifts, :, 1)
 end
 
-function _unscale_and_unshift(protocol::GenerativeModelProtocol, x::Vector)
+function _unscale_and_unshift(protocol::GenerativeModelProtocol, x::AbstractVector)
     return _unscale_and_unshift(protocol, reshape(x, :, 1))[:]
 end
 
+function _eval(protocol::GenerativeModelProtocol, n_samples::Number; kwargs...)
+    sample_count = n_samples isa Integer ? Int(n_samples) : n_samples
+    return _unscale_and_unshift(protocol, _eval(protocol.model, sample_count; kwargs...))
+end
+
 function (protocol::GenerativeModelProtocol)(n_samples::Int; kwargs...)
-    return _unscale_and_unshift(protocol, _eval(protocol.model, n_samples; kwargs...))
+    return _eval(protocol, n_samples; kwargs...)
 end
 
 function (protocol::GenerativeModelProtocol)(; kwargs...)
-    return _unscale_and_unshift(protocol, _eval(protocol.model, kwargs...))
+    return _unscale_and_unshift(protocol, _eval(protocol.model; kwargs...))
 end
 
 function (protocol::GenerativeModelProtocol)(category_index::Int, n_samples::Int)
@@ -425,103 +432,103 @@ function (protocol::GenerativeModelProtocol)(category_index::Int, n_samples::Int
 end
 
 """
-    categorize(protocol::GenerativeModelProtocol, x::Vector) -> Vector
+    categorize(protocol::GenerativeModelProtocol, x::AbstractVector) -> AbstractVector
 
 Compute the posterior probability distribution over the mixture components for a
-given input vector `x`. Returns a vector where the k-th element represents the
+given input AbstractVector `x`. Returns a vector where the k-th element represents the
 conditional probability that the input stems from the k-th categorical cluster
 of the model.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
- - `x::Vector`: The input vector for which to compute the posterior probability distribution.
+ - `x::AbstractVector`: The input vector for which to compute the posterior probability distribution.
 """
-function categorize(protocol::GenerativeModelProtocol, x::Vector)::Vector
+function categorize(protocol::GenerativeModelProtocol, x::AbstractVector)::AbstractVector
     return _categorize(protocol.model, _shift_and_scale(protocol, x))
 end
 
 """
-    categorize(protocol::GenerativeModelProtocol, x::Matrix) -> Matrix
+    categorize(protocol::GenerativeModelProtocol, x::AbstractMatrix) -> AbstractMatrix
 
 Batch compute the posterior probability distributions over the mixture
-components for multiple input vectors. Each sample in the input matrix `x` is
+components for multiple input vectors. Each sample in the input AbstractMatrix `x` is
 mapped to a normalized categorical probability vector where the k-th element
 represents the conditional probability that the sample stems from the k-th
 cluster.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
- - `x::Matrix`: The input matrix for which to compute the posterior probability distributions.
+ - `x::AbstractMatrix`: The input AbstractMatrix for which to compute the posterior probability distributions.
 """
-function categorize(protocol::GenerativeModelProtocol, x::Matrix)::Matrix
+function categorize(protocol::GenerativeModelProtocol, x::AbstractMatrix)::AbstractMatrix
     return _categorize(protocol.model, _shift_and_scale(protocol, x))
 end
 
 """
-    encode(protocol::GenerativeModelProtocol, x::Matrix; kwargs...) -> Matrix
+    encode(protocol::GenerativeModelProtocol, x::AbstractMatrix; kwargs...) -> AbstractMatrix
 
 Encodes the data space variable `x` into a latent space variable.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for encoding.
- - `x::Matrix`: The input matrix to encode.
+ - `x::AbstractMatrix`: The input AbstractMatrix to encode.
 
 # Keyword Arguments (NormalizingFlow)
  - `ode_solver`: The ODE solver to use for the normalizing flow.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
-function encode(protocol::GenerativeModelProtocol, x::Matrix; kwargs...)::Matrix
+function encode(protocol::GenerativeModelProtocol, x::AbstractMatrix; kwargs...)::AbstractMatrix
     return _encode(protocol.model, _shift_and_scale(protocol, x); kwargs...)
 end
 
 """
-    encode(protocol::GenerativeModelProtocol, x::Vector; kwargs...) -> Vector
+    encode(protocol::GenerativeModelProtocol, x::AbstractVector; kwargs...) -> AbstractVector
 
 Encodes the data space variable `x` into a latent space variable.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for encoding.
- - `x::Vector`: The input vector to encode.
+ - `x::AbstractVector`: The input vector to encode.
 
 # Keyword Arguments (NormalizingFlow)
  - `ode_solver`: The ODE solver to use for the normalizing flow.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
-function encode(protocol::GenerativeModelProtocol, x::Vector; kwargs...)::Vector
+function encode(protocol::GenerativeModelProtocol, x::AbstractVector; kwargs...)::AbstractVector
     return _encode(protocol.model, _shift_and_scale(protocol, x); kwargs...)
 end
 
 """
-    decode(protocol::GenerativeModelProtocol, z::Matrix; kwargs...) -> Matrix
+    decode(protocol::GenerativeModelProtocol, z::AbstractMatrix; kwargs...) -> AbstractMatrix
 
 Decodes the latent space representations `z` back into the data space.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for decoding.
- - `z::Matrix`: The latent space representations to decode.
+ - `z::AbstractMatrix`: The latent space representations to decode.
 
 # Keyword Arguments (NormalizingFlow)
  - `ode_solver`: The ODE solver to use for the normalizing flow.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
-function decode(protocol::GenerativeModelProtocol, z::Matrix; kwargs...)::Matrix
+function decode(protocol::GenerativeModelProtocol, z::AbstractMatrix; kwargs...)::AbstractMatrix
     return _unscale_and_unshift(protocol, _decode(protocol.model, _precision(protocol).(z); kwargs...))
 end
 
 """
-    decode(protocol::GenerativeModelProtocol, z::Vector; kwargs...) -> Vector
+    decode(protocol::GenerativeModelProtocol, z::AbstractVector; kwargs...) -> AbstractVector
 
 Decodes the latent space representations `z` back into the data space.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for decoding.
- - `z::Vector`: The latent space representations to decode.
+ - `z::AbstractVector`: The latent space representations to decode.
 
 # Keyword Arguments (NormalizingFlow)
  - `ode_solver`: The ODE solver to use for the normalizing flow.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
-function decode(protocol::GenerativeModelProtocol, z::Vector; kwargs...)::Vector
+function decode(protocol::GenerativeModelProtocol, z::AbstractVector; kwargs...)::AbstractVector
     return _unscale_and_unshift(protocol, _decode(protocol.model, _precision(protocol).(z); kwargs...))
 end
 
@@ -602,6 +609,7 @@ function Base.display(protocol::GenerativeModelProtocol)
 end
 
 # Auxiliary scripts
+include("auxiliary/lux.jl")
 include("auxiliary/activation_functions.jl")
 include("auxiliary/input_output_sizes.jl")
 include("auxiliary/printing.jl")

@@ -1,4 +1,3 @@
-using Test
 include("utility_utils/tests_base_utils.jl")
 
 @testset "DiffusionModel Tests" begin
@@ -135,5 +134,16 @@ include("utility_utils/tests_base_utils.jl")
         test_compare_models(model, loaded_model)
 
         remove_file(save_path)
+    end
+
+    @testset "ONNX Exporting Test" begin
+        input_size = 3
+        T = 30
+
+        model = GenerativeModelProtocols.DiffusionModel(input_size, T)
+        test_model_onnx_export("dm.onnx", model)
+        test_model_onnx_export("dm_encode.onnx", model, :encode, true)
+        test_model_onnx_export("dm_decode.onnx", model, :decode, true)
+        test_model_onnx_export("dm_categorize.onnx", model, :categorize, false)
     end
 end

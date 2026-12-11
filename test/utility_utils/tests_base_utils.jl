@@ -8,6 +8,8 @@ using Tulip
 using Distances
 using OptimalTransport
 
+using ONNXExport
+
 function make_test_train_data(num_samples)
     t = (2.0*π) .* rand(Float32,num_samples)
 
@@ -155,6 +157,11 @@ function test_data_normalization(model)
     @test GenerativeModelProtocols._unscale_and_unshift(hybrid_protocol, shifted) ≈ training_data
     @test training_data[3, :] == ones(5)
 
+    zero_data = zeros(Float64, 3, 2)
+    unscaled_zero_data = GenerativeModelProtocols._unscale_and_unshift(hybrid_protocol, zero_data)
+    @test unscaled_zero_data[1:2, :] ≈ repeat(reshape(collect(hybrid_protocol.mean_training_data[1:2]), :, 1), 1, 2)
+    @test unscaled_zero_data[3, :] == zeros(Float32, 2)
+
     no_normalization_protocol = GenerativeModelProtocol(
         model,
         training_data;
@@ -255,6 +262,22 @@ function test_model_save(save_path::String, model::GenerativeModelProtocols.Abst
     loaded_protocol, loaded_metadata = GenerativeModelProtocols.load(save_path, test_train_data)
     @test loaded_protocol isa GenerativeModelProtocols.GenerativeModelProtocol
     @test Dict(pairs(loaded_metadata)) == Dict(Symbol(k) => v for (k, v) in pairs(metadata))
+end
+
+function test_model_onnx_export(save_path::String, model::GenerativeModelProtocols.AbstractGenerativeModel)
+    ONNXExport.save(save_path, GenerativeModelProtocol(model))
+    @test check_file_size(save_path)
+    remove_file(save_path)
+end
+
+function test_model_onnx_export(save_path::String, model::GenerativeModelProtocols.AbstractGenerativeModel, f::Symbol, should_pass::Bool)
+    if should_pass
+        ONNXExport.save(save_path, GenerativeModelProtocol(model), f)
+        @test check_file_size(save_path)
+        remove_file(save_path)
+    else
+        @test_throws Exception ONNXExport.save(save_path, GenerativeModelProtocol(model), f)
+    end
 end
 
 # DiffusionModel Utils

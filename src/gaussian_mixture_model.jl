@@ -346,7 +346,7 @@ function _precision(model::GaussianMixtureModel)
     return eltype(model._ps[].predictor_network[1].weight)
 end
 
-function _eval(model::GaussianMixtureModel, category::Int, n_samples::Int)
+function _eval(model::GaussianMixtureModel, category::Number, n_samples::Number)
     T = _precision(model)
     D = size(model.μ, 2)
     synthetic_X = randn_like(model.μ, (D, n_samples))
@@ -361,43 +361,46 @@ function _eval(model::GaussianMixtureModel, category::Int, n_samples::Int)
     return synthetic_X
 end
 
-function _eval(model::GaussianMixtureModel, n_samples::Int)
+function _eval(model::GaussianMixtureModel, n_samples::Number)
     D = size(model.μ, 2)
-    
-    cum_p = cumsum(model.p)
+
+    T = _precision(model)
+    cum_p = cumsum(T.(model.p))
     cum_p ./= cum_p[end]
-    sampled_clusters = [searchsortedfirst(cum_p, rand()) for _ in 1:n_samples]
-    
-    k = _latent_size(model)
+    noise = randn_like(model.μ, T, (D, n_samples))
+    uniform = rand_like(noise[1:1, :], T)
+    lower_bounds = vcat(zero(T), cum_p[1:(end - 1)])
+    selected = (uniform .>= reshape(lower_bounds, :, 1)) .& (uniform .< reshape(cum_p, :, 1))
+    selected = T.(selected)
 
-    counts = zeros(Int, k)
-    for k in sampled_clusters
-        counts[k] += 1
-    end
-    
-    ends = cumsum(counts)
-    starts = [1; ends[1:end-1] .+ 1]
-    final_X = zeros(_precision(model), D, n_samples)
-
-    for cluster in 1:_latent_size(model)
-        counts[cluster] == 0 && continue
-
-        final_X[:, starts[cluster]:ends[cluster]] .= _eval(model, cluster, counts[cluster])
-    end
-    
-    return final_X
+    means = transpose(T.(model.μ)) * selected
+    standard_deviations = transpose(exp.(T(0.5) .* T.(model.log_σ²))) * selected
+    return means .+ standard_deviations .* noise
 end
 
 function _eval(model::GaussianMixtureModel)
     return _eval(model, 1)[:]
 end
 
-function _categorize(model::GaussianMixtureModel, x::Matrix)::Matrix 
-    T = eltype(x)
-    return first(model.predictor_network(T.(x), model._ps[].predictor_network, model._st[].predictor_network))
+function _categorize_predictor(model::GaussianMixtureModel, x)
+    ps = model._ps[].predictor_network
+    st = model._st[].predictor_network
+
+    if _is_scan_tracing_input(x)
+        return first(_apply_chain(model.predictor_network, ps, st, x))
+    end
+    
+    return first(model.predictor_network(x, ps, st))
 end
 
-function _categorize(model::GaussianMixtureModel, x::Vector)::Vector 
+function _categorize(model::GaussianMixtureModel, x::AbstractMatrix)::AbstractMatrix 
     T = eltype(x)
-    return first(model.predictor_network(T.(x), model._ps[].predictor_network, model._st[].predictor_network))
+    pred_out = _categorize_predictor(model, T.(x))
+    return softmax(pred_out, dims=1)
+end
+
+function _categorize(model::GaussianMixtureModel, x::AbstractVector)::AbstractVector 
+    T = eltype(x)
+    pred_out = _categorize_predictor(model, T.(x))
+    return softmax(pred_out, dims=1)
 end

@@ -6,7 +6,7 @@ using GenerativeModelProtocols
   Aqua.test_all(
   GenerativeModelProtocols;
   ambiguities=(exclude=[], broken=false),
-  stale_deps=(ignore=Symbol[],),
+  stale_deps=(ignore=[:ONNXExport],),
   deps_compat=(ignore=Symbol[],),
   piracies=true,
   persistent_tasks=true

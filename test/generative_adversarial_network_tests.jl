@@ -136,4 +136,16 @@ include("utility_utils/tests_base_utils.jl")
 
         remove_file(save_path)
     end
+
+    @testset "ONNX Exporting Test" begin
+        input_size = 3
+        latent_dim = 2
+        latent_layers = 2
+
+        model = GenerativeModelProtocols.GenerativeAdversarialNetwork(input_size, latent_dim, latent_layers)
+        test_model_onnx_export("gan.onnx", model)
+        test_model_onnx_export("gan_encode.onnx", model, :encode, true)
+        test_model_onnx_export("gan_decode.onnx", model, :decode, true)
+        test_model_onnx_export("gan_categorize.onnx", model, :categorize, true)
+    end
 end

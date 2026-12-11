@@ -290,8 +290,7 @@ function _generative_model(::VariationalAutoencoder)::GenerativeModel
 end
 
 function sample_latent(μ, σ, rng)
-    ϵ = similar(μ)
-    randn!(rng, ϵ)
+    ϵ = randn_like(rng, μ)
 
     return μ .+ σ .* ϵ, rng
 end
@@ -551,37 +550,69 @@ function _precision(model::VariationalAutoencoder)
     return eltype(model._ps[].encoders.encoder_1.layer_1.weight)
 end
 
+function _vae_encode_scan_step(z, packed, encoder, parameters, state, latent_size, T, rng)
+    enc_out, _ = _apply_chain_packed(encoder, parameters, state, z, packed)
+    mu = enc_out[1:latent_size, :]
+    logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoder), :])
+    return first(sample_latent(mu, exp.(logσ² .* T(0.5)), rng))
+end
+
 function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
     num_latent_layers = length(encoders)
     latent_size = round(Int, _output_size(encoders[end]) / 2)
     T = eltype(x)
 
-    enc_out, st_new = encoders[1](x, ps.encoders[1], st.encoders[1])
+    enc_out, st_new = _apply_chain(encoders[1], ps.encoders[1], st.encoders[1], x)
     st_encoders_list = Any[st.encoders...]
     st_encoders_list[1] = st_new
     
     mu = enc_out[1:latent_size, :]
-    logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):end, :])
+    logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoders[1]), :])
     z, rng = sample_latent(mu, exp.(logσ² .* T(0.5)), rng)
     
-    for i in 2:num_latent_layers
-        enc_out, st_new = encoders[i](z, ps.encoders[i], st.encoders[i])
-        st_encoders_list[i] = st_new
-        
-        mu = enc_out[1:latent_size, :]
-        logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):end, :])
-        z, rng = sample_latent(mu, exp.(logσ² .* T(0.5)), rng)
+    scan_encoders = num_latent_layers > 1 && all(i -> typeof(encoders[i]) === typeof(encoders[end]), 2:num_latent_layers)
+    if scan_encoders
+        scan_input = hcat((_flatten_parameters(ps.encoders[i]) for i in 2:num_latent_layers)...)
+        z = _scan(
+            (z, p) -> _vae_encode_scan_step(
+                z,
+                p,
+                encoders[end],
+                ps.encoders[end],
+                st.encoders[end],
+                latent_size,
+                T,
+                rng,
+            ),
+            z,
+            scan_input;
+            input_axis = 2,
+        )
+    else
+        for i in 2:num_latent_layers
+            enc_out, _ = _apply_chain(encoders[i], ps.encoders[i], st.encoders[i], z)
+            μ = enc_out[1:latent_size, :]
+            logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoders[i]), :])
+            z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
+        end
     end
 
     return z, rng
 end
 
-function _encode(model::VariationalAutoencoder, x::Matrix)
+function _encode(model::VariationalAutoencoder, x::AbstractMatrix)
     return first(_vae_encode(model.encoders, model._ps[], model._st[], x))
 end
 
-function _encode(model::VariationalAutoencoder, x::Vector)
+function _encode(model::VariationalAutoencoder, x::AbstractVector)
     return _encode(model, reshape(x, :, 1))[:]
+end
+
+function _vae_decode_scan_step(z, packed, decoder, parameters, state, latent_size, T, rng)
+    dec_out, _ = _apply_chain_packed(decoder, parameters, state, z, packed)
+    mu = dec_out[1:latent_size, :]
+    logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoder), :])
+    return first(sample_latent(mu, exp.(logσ² .* T(0.5)), rng))
 end
 
 function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
@@ -589,34 +620,48 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
     latent_size =  _input_size(decoders[end])
     T = eltype(z)
 
-    st_decoders_list = Any[st.decoders...]
-
-    for i in 1:(num_latent_layers - 1)
-        layer_idx = num_latent_layers - i + 1
-        
-        dec_out, st_new = decoders[layer_idx](z, ps.decoders[layer_idx], st.decoders[layer_idx])
-        st_decoders_list[layer_idx] = st_new
-        
-        μ = dec_out[1:latent_size, :]
-        logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):end, :])
-        z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
+    scan_decoders = num_latent_layers > 1 && all(i -> typeof(decoders[i]) === typeof(decoders[end]), 2:num_latent_layers)
+    if scan_decoders
+        scan_input = hcat((_flatten_parameters(ps.decoders[i]) for i in num_latent_layers:-1:2)...)
+        z = _scan(
+            (z, p) -> _vae_decode_scan_step(
+                z,
+                p,
+                decoders[end],
+                ps.decoders[end],
+                st.decoders[end],
+                latent_size,
+                T,
+                rng,
+            ),
+            z,
+            scan_input;
+            input_axis = 2,
+        )
+    else
+        for i in 1:(num_latent_layers - 1)
+            layer_idx = num_latent_layers - i + 1
+            dec_out, _ = _apply_chain(decoders[layer_idx], ps.decoders[layer_idx], st.decoders[layer_idx], z)
+            μ = dec_out[1:latent_size, :]
+            logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoders[layer_idx]), :])
+            z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
+        end
     end
 
-    out, st_new = decoders[1](z, ps.decoders[1], st.decoders[1])
-    st_decoders_list[1] = st_new
+    out, _ = _apply_chain(decoders[1], ps.decoders[1], st.decoders[1], z)
 
     return out, rng
 end
 
-function _decode(model::VariationalAutoencoder, z::Matrix)
+function _decode(model::VariationalAutoencoder, z::AbstractMatrix)
     return first(_vae_decode(model.decoders, model._ps[], model._st[], z))
 end
 
-function _decode(model::VariationalAutoencoder, z::Vector)
+function _decode(model::VariationalAutoencoder, z::AbstractVector)
     return _decode(model, reshape(z,:,1))[:]
 end
 
-function _eval(model::VariationalAutoencoder, n_samples::Int)
+function _eval(model::VariationalAutoencoder, n_samples::Number)
     z = randn_like([_precision(model).(1.0)], (_latent_size(model), n_samples))
     return _decode(model, z)
 end

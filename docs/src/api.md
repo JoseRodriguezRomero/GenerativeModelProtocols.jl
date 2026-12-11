@@ -25,12 +25,12 @@ GenerativeModelProtocols.NormalizingFlow
 # Methods
 ```@docs
 train!(::GenerativeModelProtocol)
-categorize(::GenerativeModelProtocol, ::Vector)
-categorize(::GenerativeModelProtocol, ::Matrix)
-encode(::GenerativeModelProtocol, ::Vector)
-encode(::GenerativeModelProtocol, ::Matrix)
-decode(::GenerativeModelProtocol, ::Vector)
-decode(::GenerativeModelProtocol, ::Matrix)
+categorize(::GenerativeModelProtocol, ::AbstractVector)
+categorize(::GenerativeModelProtocol, ::AbstractMatrix)
+encode(::GenerativeModelProtocol, ::AbstractVector)
+encode(::GenerativeModelProtocol, ::AbstractMatrix)
+decode(::GenerativeModelProtocol, ::AbstractVector)
+decode(::GenerativeModelProtocol, ::AbstractMatrix)
 input_size(::GenerativeModelProtocol)
 latent_size(::GenerativeModelProtocol)
 GenerativeModelProtocols.default_optimiser(::GenerativeModelProtocol)
