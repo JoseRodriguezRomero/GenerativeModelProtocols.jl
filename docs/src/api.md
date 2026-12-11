@@ -20,17 +20,18 @@ GenerativeModelProtocols.GaussianMixtureModel
 GenerativeModelProtocols.TabularDenoiser
 GenerativeModelProtocols.GenerativeAdversarialNetwork
 GenerativeModelProtocols.NormalizingFlow
+GenerativeModelProtocolsONNXRunTimeExt.ONNXModel
 ```
 
 # Methods
 ```@docs
 train!(::GenerativeModelProtocol)
-categorize(::GenerativeModelProtocol, ::AbstractVector)
-categorize(::GenerativeModelProtocol, ::AbstractMatrix)
+categorize(::GenerativeModelProtocol, ::Vector)
+categorize(::GenerativeModelProtocol, ::Matrix)
 encode(::GenerativeModelProtocol, ::AbstractVector)
-encode(::GenerativeModelProtocol, ::AbstractMatrix)
-decode(::GenerativeModelProtocol, ::AbstractVector)
-decode(::GenerativeModelProtocol, ::AbstractMatrix)
+encode(::GenerativeModelProtocol, ::Matrix)
+decode(::GenerativeModelProtocol, ::Vector)
+decode(::GenerativeModelProtocol, ::Matrix)
 input_size(::GenerativeModelProtocol)
 latent_size(::GenerativeModelProtocol)
 GenerativeModelProtocols.default_optimiser(::GenerativeModelProtocol)
@@ -43,6 +44,8 @@ GenerativeModelProtocols.earth_mover_distance(::GenerativeModelProtocol)
 GenerativeModelProtocols.energy_distance(::AbstractMatrix, ::AbstractMatrix)
 GenerativeModelProtocols.energy_distance(::GenerativeModelProtocol, ::AbstractMatrix)
 GenerativeModelProtocols.energy_distance(::GenerativeModelProtocol)
+ONNXExport.save(::String, ::GenerativeModelProtocols.GenerativeModelProtocol)
+ONNXExport.save(::String, ::GenerativeModelProtocols.GenerativeModelProtocol, ::Symbol)
 ```
 
 # Convenience Constructors
@@ -60,5 +63,6 @@ GenerativeModelProtocols.DiffusionModel(::Int, ::Int, ::F, ::F) where {F<:Abstra
 GenerativeModelProtocols.TabularDenoiser(::Int; ::Int, ::Int, ::Function, <:AbstractFloat)
 GenerativeModelProtocols.GenerativeAdversarialNetwork(::Int, ::Int)
 GenerativeModelProtocols.NormalizingFlow(::Int)
+GenerativeModelProtocols.ONNXModel()
 ```
 

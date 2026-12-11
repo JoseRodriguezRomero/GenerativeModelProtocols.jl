@@ -11,6 +11,8 @@ A convenience structure representing a generative model loaded from
 user-provided ONNX files. To use this convenience structure please load 
 `ONNXRunTime`.
 
+Load `ONNXRunTime` to use this structure.
+
 # Structure Fields
 $TYPEDFIELDS
 """
@@ -33,6 +35,8 @@ end
         categorize_path::String = "")
 
 Convenience constructor to load ONNX session files for a ONNXModel instance.
+
+Load `ONNXRunTime` to use this constructor.
 
 # Keyword Arguments
  - `eval_path::String` : File path for the inference session for generating samples from the model.

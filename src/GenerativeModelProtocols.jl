@@ -1,6 +1,5 @@
 module GenerativeModelProtocols
 
-using Pkg
 using Lux
 using Dates
 using Printf
