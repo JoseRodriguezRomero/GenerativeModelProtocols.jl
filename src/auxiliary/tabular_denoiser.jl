@@ -262,23 +262,43 @@ end
 
 function _tabular_time_embedding(chain, x, ps, st, use_scan)
     use_scan || return chain(x, ps, st)
-    layers, params, states = Tuple(values(chain.layers)), Tuple(values(ps)), Tuple(values(st))
+    layers = Tuple(values(chain.layers))
+    params = Tuple(values(ps))
+    states = Tuple(values(st))
     length(layers) > 3 || return chain(x, ps, st)
-    hidden_layers, hidden_params = layers[2:(end - 1)], params[2:(end - 1)]
-    compatible = all(layer -> layer isa Dense, layers) && all(isempty, states) &&
+
+    hidden_layers = layers[2:(end - 1)]
+    hidden_params = params[2:(end - 1)]
+    reference_layer = layers[2]
+    compatible = all(layer -> layer isa Dense, layers) &&
+        all(isempty, states) &&
         all(p -> hasproperty(p, :weight) && hasproperty(p, :bias), hidden_params) &&
-        all(layer -> typeof(layer) === typeof(layers[2]) && layer.activation === layers[2].activation &&
-            layer.in_dims == layers[2].in_dims && layer.out_dims == layers[2].out_dims, hidden_layers)
+        all(
+            layer -> typeof(layer) === typeof(reference_layer) &&
+                layer.activation === reference_layer.activation &&
+                layer.in_dims == reference_layer.in_dims &&
+                layer.out_dims == reference_layer.out_dims,
+            hidden_layers,
+        )
     compatible || return chain(x, ps, st)
 
-    x, _ = layers[1](x, params[1], states[1])
-    nw = length(params[2].weight)
-    inputs = hcat((vcat(vec(p.weight), p.bias) for p in hidden_params)...)
-    x = _scan((x, p) -> first(layers[2](x, (
-        weight = reshape(p[1:nw], size(params[2].weight)),
-        bias = p[(nw + 1):end],
-    ), states[2])), x, inputs; input_axis = 2)
-    out, _ = layers[end](x, params[end], states[end])
+    x, _ = first(layers)(x, first(params), first(states))
+    reference_params = params[2]
+    num_weights = length(reference_params.weight)
+    packed_params = hcat((
+        vcat(vec(p.weight), p.bias) for p in hidden_params
+    )...)
+
+    function scan_layer(state, packed)
+        layer_params = (
+            weight = reshape(packed[1:num_weights], size(reference_params.weight)),
+            bias = packed[(num_weights + 1):end],
+        )
+        return first(reference_layer(state, layer_params, states[2]))
+    end
+
+    x = _scan(scan_layer, x, packed_params; input_axis = 2)
+    out, _ = last(layers)(x, last(params), last(states))
     return out, st
 end
 
@@ -296,20 +316,63 @@ end
 
 function _scan_denoiser_layers(m, x, context, ps, step_layer)
     layers, times = m.residual_layers, m.time_projection_layers
-    !_is_scan_tracing_input(x) && return foldl((x, i) -> step_layer(i, x)[1], eachindex(layers); init = x)
-    compatible = !isempty(layers) && hasproperty(ps.residual_layers[1], :bias) && hasproperty(ps.time_projection_layers[1], :bias) &&
-        all(layer -> typeof(layer) === typeof(layers[1]) && layer.activation === layers[1].activation, layers) &&
-        all(layer -> typeof(layer) === typeof(times[1]) && layer.activation === times[1].activation, times)
-    compatible || return foldl((x, i) -> step_layer(i, x)[1], eachindex(layers); init = x)
+    fallback = () -> foldl((state, i) -> step_layer(i, state)[1], eachindex(layers); init = x)
+    _is_scan_tracing_input(x) || return fallback()
 
-    feature_layer, time_layer, feature_ps, time_ps = m.residual_layers[1], m.time_projection_layers[1], ps.residual_layers, ps.time_projection_layers
-    nw, nb, nt = length(feature_ps[1].weight), length(feature_ps[1].bias), length(time_ps[1].weight)
-    inputs = hcat((vcat(vec(feature_ps[i].weight), feature_ps[i].bias, vec(time_ps[i].weight), time_ps[i].bias) for i in eachindex(feature_ps))...)
-    return _scan((x, p) -> begin
-        h, t = feature_layer.activation.(reshape(p[1:nw], feature_layer.out_dims, feature_layer.in_dims) * x .+ p[(nw + 1):(nw + nb)]), time_layer.activation.(reshape(p[(nw + nb + 1):(nw + nb + nt)], time_layer.out_dims, time_layer.in_dims) * context .+ p[(nw + nb + nt + 1):end])
-        ndims(x) == 2 && ndims(t) == 1 && (t = reshape(t, :, 1))
-        h .+ t .+ x
-    end, x, inputs; input_axis = 2)
+    compatible = !isempty(layers) &&
+        hasproperty(ps.residual_layers[1], :bias) &&
+        hasproperty(ps.time_projection_layers[1], :bias) &&
+        all(
+            layer -> typeof(layer) === typeof(layers[1]) &&
+                layer.activation === layers[1].activation,
+            layers,
+        ) &&
+        all(
+            layer -> typeof(layer) === typeof(times[1]) &&
+                layer.activation === times[1].activation,
+            times,
+        )
+    compatible || return fallback()
+
+    feature_layer, time_layer = first(layers), first(times)
+    feature_ps, time_ps = ps.residual_layers, ps.time_projection_layers
+    num_feature_weights = length(feature_ps[1].weight)
+    num_feature_biases = length(feature_ps[1].bias)
+    num_time_weights = length(time_ps[1].weight)
+    inputs = hcat((
+        vcat(
+            vec(feature_ps[i].weight),
+            feature_ps[i].bias,
+            vec(time_ps[i].weight),
+            time_ps[i].bias,
+        )
+        for i in eachindex(feature_ps)
+    )...)
+
+    scan_layer = function (state, p)
+        feature_weights = reshape(
+            p[1:num_feature_weights],
+            feature_layer.out_dims,
+            feature_layer.in_dims,
+        )
+        feature_bias = p[
+            (num_feature_weights + 1):(num_feature_weights + num_feature_biases)
+        ]
+        time_weight_start = num_feature_weights + num_feature_biases + 1
+        time_weights = reshape(
+            p[time_weight_start:(time_weight_start + num_time_weights - 1)],
+            time_layer.out_dims,
+            time_layer.in_dims,
+        )
+        time_bias = p[(time_weight_start + num_time_weights):end]
+
+        h = feature_layer.activation.(feature_weights * state .+ feature_bias)
+        t = time_layer.activation.(time_weights * context .+ time_bias)
+        ndims(state) == 2 && ndims(t) == 1 && (t = reshape(t, :, 1))
+        return h .+ t .+ state
+    end
+
+    return _scan(scan_layer, x, inputs; input_axis = 2)
 end
 
 function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
