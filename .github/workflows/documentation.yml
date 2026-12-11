@@ -22,15 +22,17 @@ jobs:
         with:
           version: '1'
       - uses: julia-actions/cache@v3
+      - name: Clone ONNXExport.jl
+        run: git clone https://github.com/martinkjlarsson/ONNXExport.jl
       - name: Install dependencies
         shell: julia --color=yes --project=docs {0}
         run: |
           using Pkg
           Pkg.develop(PackageSpec(path=pwd()))
+          Pkg.develop(PackageSpec(path="ONNXExport.jl"))
           Pkg.instantiate()
       - name: Build and deploy
         run: julia --color=yes --project=docs docs/make.jl
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
-
