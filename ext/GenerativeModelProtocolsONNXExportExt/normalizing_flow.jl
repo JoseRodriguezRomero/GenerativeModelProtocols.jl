@@ -10,13 +10,13 @@ function _velocity_field(model::GenerativeModelProtocols.NormalizingFlow, zt::Ab
 
     x, _ = layers[1](zt, layer_ps[1], layer_st[1])
     scan_input = hcat((
-        GenerativeModelProtocols._vae_flatten_parameters(layer_ps[i]) for i in hidden
+        GenerativeModelProtocols._flatten_parameters(layer_ps[i]) for i in hidden
     )...)
     x = GenerativeModelProtocols._scan(
         (x, p) -> first(
             layers[2](
                 x,
-                GenerativeModelProtocols._vae_unflatten_parameters(layer_ps[2], p),
+                GenerativeModelProtocols._unflatten_parameters(layer_ps[2], p),
                 layer_st[2],
             ),
         ),
