@@ -238,11 +238,16 @@ function _gan_grad_penalty(
     )
     objective = x -> sum(stateful_discriminator(x))
 
-    grads, = Enzyme.gradient(
-        Enzyme.Reverse,
-        Enzyme.Const(objective),
-        interpolates
-    )
+    previous_logger = Base.CoreLogging.global_logger(Base.CoreLogging.NullLogger())
+    grads, = try
+        Enzyme.gradient(
+            Enzyme.Reverse,
+            Enzyme.Const(objective),
+            interpolates,
+        )
+    finally
+        Base.CoreLogging.global_logger(previous_logger)
+    end
 
     grad_norms = sqrt.(sum(abs2, grads, dims=1) .+ T(1.0E-8))
 
