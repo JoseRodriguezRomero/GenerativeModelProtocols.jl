@@ -9,6 +9,7 @@ using Distances
 using OptimalTransport
 
 using ONNXExport
+using ONNXRunTime
 
 function make_test_train_data(num_samples)
     t = (2.0*π) .* rand(Float32,num_samples)
@@ -265,15 +266,81 @@ function test_model_save(save_path::String, model::GenerativeModelProtocols.Abst
 end
 
 function test_model_onnx_export(save_path::String, model::GenerativeModelProtocols.AbstractGenerativeModel)
-    ONNXExport.save(save_path, GenerativeModelProtocol(model))
+    protocol = GenerativeModelProtocol(model)
+    ONNXExport.save(save_path, protocol)
     @test check_file_size(save_path)
+
+    onnx_model = GenerativeModelProtocols.ONNXModel(eval_path = save_path)
+    onnx_protocol = GenerativeModelProtocol(onnx_model)
+
+    @test GenerativeModelProtocols.input_size(protocol) == GenerativeModelProtocols.input_size(onnx_protocol)
+
+    @test size(protocol(5)) == size(onnx_protocol(5))
+    @test eltype(protocol(3)) == eltype(onnx_protocol(3))
+
+    sample_input = randn(Float32, GenerativeModelProtocols.input_size(protocol))
+    @test_throws Exception encode(onnx_protocol, sample_input)
+    @test_throws Exception decode(onnx_protocol, sample_input)
+    @test_throws Exception categorize(onnx_protocol, sample_input)
+
     remove_file(save_path)
 end
 
 function test_model_onnx_export(save_path::String, model::GenerativeModelProtocols.AbstractGenerativeModel, f::Symbol, should_pass::Bool)
     if should_pass
-        ONNXExport.save(save_path, GenerativeModelProtocol(model), f)
+        protocol = GenerativeModelProtocol(model)
+        ONNXExport.save(save_path, protocol, f)
         @test check_file_size(save_path)
+
+        local onnx_protocol
+        local onnx_output
+        local native_output
+        if f == :encode
+            sample_input = rand(Float32, GenerativeModelProtocols.input_size(protocol), 5)
+            onnx_protocol = GenerativeModelProtocol(GenerativeModelProtocols.ONNXModel(encode_path = save_path))
+
+            @test GenerativeModelProtocols.input_size(protocol) == GenerativeModelProtocols.input_size(onnx_protocol)
+            @test GenerativeModelProtocols.latent_size(protocol) == GenerativeModelProtocols.latent_size(onnx_protocol)
+
+            sample_input = randn(Float32, GenerativeModelProtocols.input_size(protocol))
+            @test_throws Exception onnx_protocol()
+            @test_throws Exception decode(onnx_protocol, sample_input)
+            @test_throws Exception categorize(onnx_protocol, sample_input)
+
+            native_output = GenerativeModelProtocols.encode(protocol, sample_input)
+            onnx_output = GenerativeModelProtocols.encode(onnx_protocol, sample_input)
+        elseif f == :decode
+            sample_input = rand(Float32, GenerativeModelProtocols.latent_size(protocol), 5)
+            onnx_protocol = GenerativeModelProtocol(GenerativeModelProtocols.ONNXModel(decode_path = save_path))
+
+            @test GenerativeModelProtocols.input_size(protocol) == GenerativeModelProtocols.input_size(onnx_protocol)
+            @test GenerativeModelProtocols.latent_size(protocol) == GenerativeModelProtocols.latent_size(onnx_protocol)
+
+            sample_input = randn(Float32, GenerativeModelProtocols.latent_size(protocol))
+            @test_throws Exception onnx_protocol()
+            @test_throws Exception encode(onnx_protocol, sample_input)
+            @test_throws Exception categorize(onnx_protocol, sample_input)
+
+            native_output = GenerativeModelProtocols.decode(protocol, sample_input)
+            onnx_output = GenerativeModelProtocols.decode(onnx_protocol, sample_input)
+        elseif f == :categorize
+            sample_input = rand(Float32, GenerativeModelProtocols.input_size(protocol), 5)
+            onnx_protocol = GenerativeModelProtocol(GenerativeModelProtocols.ONNXModel(categorize_path = save_path))
+
+            @test GenerativeModelProtocols.input_size(protocol) == GenerativeModelProtocols.input_size(onnx_protocol)
+
+            sample_input = randn(Float32, GenerativeModelProtocols.input_size(protocol))
+            @test_throws Exception onnx_protocol()
+            @test_throws Exception encode(onnx_protocol, sample_input)
+            @test_throws Exception decode(onnx_protocol, sample_input)
+
+            native_output = GenerativeModelProtocols.categorize(protocol, sample_input)
+            onnx_output = GenerativeModelProtocols.categorize(onnx_protocol, sample_input)
+        end
+
+        @test size(native_output) == size(onnx_output)
+        @test eltype(native_output) == eltype(onnx_output)
+
         remove_file(save_path)
     else
         @test_throws Exception ONNXExport.save(save_path, GenerativeModelProtocol(model), f)
