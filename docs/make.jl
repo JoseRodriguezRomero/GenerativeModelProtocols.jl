@@ -22,16 +22,21 @@ bib = CitationBibliography(
     style=:numeric # Options: :numeric, :authoryear, or :alphabetic
 )
 
+GenerativeModelProtocolsTulipExt = isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsTulipExt) : GenerativeModelProtocols.GenerativeModelProtocolsTulipExt
+GenerativeModelProtocolsDistancesExt = isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsDistancesExt) : GenerativeModelProtocols.GenerativeModelProtocolsDistancesExt
+GenerativeModelProtocolsOptimalTransportExt = isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsOptimalTransportExt) : GenerativeModelProtocols.GenerativeModelProtocolsOptimalTransportExt
+
+GenerativeModelProtocolsONNXExportExt = isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsONNXExportExt) : GenerativeModelProtocols.GenerativeModelProtocolsONNXExportExt
+GenerativeModelProtocolsONNXRunTimeExt = isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsONNXRunTimeExt) : GenerativeModelProtocols.GenerativeModelProtocolsONNXRunTimeExt
+
 ext_modules = [
     GenerativeModelProtocols,
-    isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsOptimalTransportExt) : GenerativeModelProtocols.GenerativeModelProtocolsOptimalTransportExt,
-    isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsDistancesExt) : GenerativeModelProtocols.GenerativeModelProtocolsDistancesExt,
-    isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsTulipExt) : GenerativeModelProtocols.GenerativeModelProtocolsTulipExt,
-    isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsONNXExportExt) : GenerativeModelProtocols.GenerativeModelProtocolsONNXExportExt,
-    isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsONNXRunTimeExt) : GenerativeModelProtocols.GenerativeModelProtocolsONNXRunTimeExt
+    GenerativeModelProtocolsTulipExt,
+    GenerativeModelProtocolsDistancesExt,
+    GenerativeModelProtocolsOptimalTransportExt,
+    GenerativeModelProtocolsONNXExportExt,
+    GenerativeModelProtocolsONNXRunTimeExt
 ]
-
-GenerativeModelProtocolsONNXRunTimeExt = ext_modules[end]
 
 makedocs(;
     plugins=[bib],

@@ -21,6 +21,7 @@ GenerativeModelProtocols.TabularDenoiser
 GenerativeModelProtocols.GenerativeAdversarialNetwork
 GenerativeModelProtocols.NormalizingFlow
 GenerativeModelProtocolsONNXRunTimeExt.ONNXModel
+GenerativeModelProtocolsONNXExportExt.ONNXRK4
 ```
 
 # Methods
