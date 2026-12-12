@@ -267,6 +267,15 @@ end
 
 function test_model_onnx_export(save_path::String, model::GenerativeModelProtocols.AbstractGenerativeModel; kwargs...)
     protocol = GenerativeModelProtocol(model)
+    test_model_onnx_export(save_path, protocol; kwargs...)
+
+    precision = GenerativeModelProtocols._precision(protocol)
+    data = rand(precision, GenerativeModelProtocols.input_size(protocol), 20)
+    protocol = GenerativeModelProtocol(model, data)
+    test_model_onnx_export(save_path, protocol; kwargs...)
+end
+
+function test_model_onnx_export(save_path::String, protocol::GenerativeModelProtocol; kwargs...)
     ONNXExport.save(save_path, protocol; kwargs...)
     @test check_file_size(save_path)
 
@@ -287,8 +296,17 @@ function test_model_onnx_export(save_path::String, model::GenerativeModelProtoco
 end
 
 function test_model_onnx_export(save_path::String, model::GenerativeModelProtocols.AbstractGenerativeModel, f::Symbol, should_pass::Bool; kwargs...)
+    protocol = GenerativeModelProtocol(model)
+    test_model_onnx_export(save_path, protocol, f, should_pass; kwargs...)
+
+    precision = GenerativeModelProtocols._precision(protocol)
+    data = rand(precision, GenerativeModelProtocols.input_size(protocol), 20)
+    protocol = GenerativeModelProtocol(model, data)
+    test_model_onnx_export(save_path, protocol, f, should_pass; kwargs...)
+end
+
+function test_model_onnx_export(save_path::String, protocol::GenerativeModelProtocol, f::Symbol, should_pass::Bool; kwargs...)
     if should_pass
-        protocol = GenerativeModelProtocol(model)
         ONNXExport.save(save_path, protocol, f; kwargs...)
         @test check_file_size(save_path)
 
@@ -343,7 +361,7 @@ function test_model_onnx_export(save_path::String, model::GenerativeModelProtoco
 
         remove_file(save_path)
     else
-        @test_throws Exception ONNXExport.save(save_path, GenerativeModelProtocol(model), f)
+        @test_throws Exception ONNXExport.save(save_path, protocol, f)
     end
 end
 
