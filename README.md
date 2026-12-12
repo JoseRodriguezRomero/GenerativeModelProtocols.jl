@@ -41,10 +41,9 @@ extensions. Loading [`FileIO.jl`](https://github.com/juliaio/fileio.jl) and
 automatically enables the [HDF5](https://hdfgroup.org) storage backend.
 
 Loading [`ONNXExport.jl`](https://github.com/martinkjlarsson/ONNXExport.jl) 
-enables ONNX export for supported generative protocols. Use 
-`ONNXExport.save(file_name, protocol)` to export a complete protocol, or
-pass `:encode`, `:decode`, or `:categorize` when exporting a specific operation
-is supported.
+enables ONNX export for supported generative protocols. Importing ONNX models, 
+even if not trained or implemented in this module, is also possible by 
+loading [`ONNXRunTime.jl`](https://github.com/jw3126/ONNXRunTime.jl).
 
 ## Supported Architectures
 
