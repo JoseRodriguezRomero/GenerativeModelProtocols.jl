@@ -208,6 +208,4 @@ function GenerativeModelProtocols._categorize(model::ONNXModel, x::Vector)::Vect
     return GenerativeModelProtocols._categorize(model, reshape(x, :, 1))[:]
 end
 
-
-
 end

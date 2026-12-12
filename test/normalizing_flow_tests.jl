@@ -114,13 +114,17 @@ include("utility_utils/tests_base_utils.jl")
         remove_file(save_path)
     end
 
-    # @testset "ONNX Exporting Test" begin
-    #     input_size = 3
+    @testset "ONNX Exporting Test" begin
+        input_size = 3
 
-    #     model = GenerativeModelProtocols.NormalizingFlow(input_size)
-    #     test_model_onnx_export("nf.onnx", model)
-    #     test_model_onnx_export("nf_encode.onnx", model, :encode, false)
-    #     test_model_onnx_export("nf_decode.onnx", model, :decode, false)
-    #     test_model_onnx_export("nf_categorize.onnx", model, :categorize, false)
-    # end
+        model = GenerativeModelProtocols.NormalizingFlow(input_size)
+        test_model_onnx_export("nf.onnx", model; 
+            ode_solver = GenerativeModelProtocols.ONNXRK4(; t0 = 0.0f0, t1 = 1.0f0, t_steps = 25))
+        test_model_onnx_export("nf_encode.onnx", model, :encode, true;
+            ode_solver = GenerativeModelProtocols.ONNXRK4(; t0 = 0.0f0, t1 = 1.0f0, t_steps = 25))
+        test_model_onnx_export("nf_decode.onnx", model, :decode, true;
+            ode_solver = GenerativeModelProtocols.ONNXRK4(; t0 = 1.0f0, t1 = 0.0f0, t_steps = 25))
+        test_model_onnx_export("nf_categorize.onnx", model, :categorize, false;
+            ode_solver = GenerativeModelProtocols.ONNXRK4(; t0 = 0.0f0, t1 = 1.0f0, t_steps = 25))
+    end
 end
