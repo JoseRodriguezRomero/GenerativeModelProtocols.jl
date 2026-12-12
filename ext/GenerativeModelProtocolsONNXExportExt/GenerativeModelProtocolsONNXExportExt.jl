@@ -30,6 +30,19 @@ function _save(file_name::String, protocol::GenerativeModelProtocols.GenerativeM
     ONNXExport.save(file_name, f, ONNXExport.TypeInfo(Int64, 1, 1))
 end
 
+"""
+    ONNXExport.save(
+        file_name::String, 
+        protocol::GenerativeModelProtocols.GenerativeModelProtocol)
+
+Exports a consumable ONNX file to sample the generative model.
+
+Load `ONNXExport` to use this method.
+
+# Arguments
+ - `file_name::String` : The name of the file to be saved.
+ - `protocol::GenerativeModelProtocol` : The generative model protocol to use.
+"""
 function ONNXExport.save(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol)
     _save(file_name, protocol, protocol.model)
 end
@@ -46,6 +59,21 @@ function _save_categorize(::String, ::GenerativeModelProtocols.GenerativeModelPr
     throw(ArgumentError("categorize : Unsupported function/method for $(nameof(typeof(model))) export."))
 end
 
+"""
+    ONNXExport.save(
+        file_name::String, 
+        protocol::GenerativeModelProtocols.GenerativeModelProtocol, 
+        f::Symbol)
+
+Exports the user-selected inference method as a consumable ONNX file.
+
+Load `ONNXExport` to use this method.
+
+# Arguments
+ - `file_name::String` : The name of the file to be saved.
+ - `protocol::GenerativeModelProtocol` : The generative model protocol to use.
+ - `f::Symbol` : The inference method to be exported (supported values are `:encode`, `:decode` and `:categorize`).
+"""
 function ONNXExport.save(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, f::Symbol)
     if f == :encode
         _save_encode(file_name, protocol, protocol.model)

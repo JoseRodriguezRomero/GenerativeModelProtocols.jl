@@ -1,6 +1,5 @@
 module GenerativeModelProtocols
 
-using Pkg
 using Lux
 using Dates
 using Printf
@@ -431,8 +430,12 @@ function (protocol::GenerativeModelProtocol)(category_index::Int, n_samples::Int
     return _unscale_and_unshift(protocol, _eval(protocol.model, category_index, n_samples))
 end
 
+function _categorize(protocol::GenerativeModelProtocol, x::AbstractVector)::AbstractVector
+    return _categorize(protocol.model, _shift_and_scale(protocol, x))
+end
+
 """
-    categorize(protocol::GenerativeModelProtocol, x::AbstractVector) -> AbstractVector
+    categorize(protocol::GenerativeModelProtocol, x::Vector) -> Vector
 
 Compute the posterior probability distribution over the mixture components for a
 given input AbstractVector `x`. Returns a vector where the k-th element represents the
@@ -443,12 +446,16 @@ of the model.
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
  - `x::AbstractVector`: The input vector for which to compute the posterior probability distribution.
 """
-function categorize(protocol::GenerativeModelProtocol, x::AbstractVector)::AbstractVector
+function categorize(protocol::GenerativeModelProtocol, x::Vector)::Vector
+    return _categorize(protocol, x)
+end
+
+function _categorize(protocol::GenerativeModelProtocol, x::AbstractMatrix)::AbstractMatrix
     return _categorize(protocol.model, _shift_and_scale(protocol, x))
 end
 
 """
-    categorize(protocol::GenerativeModelProtocol, x::AbstractMatrix) -> AbstractMatrix
+    categorize(protocol::GenerativeModelProtocol, x::Matrix) -> Matrix
 
 Batch compute the posterior probability distributions over the mixture
 components for multiple input vectors. Each sample in the input AbstractMatrix `x` is
@@ -460,12 +467,16 @@ cluster.
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
  - `x::AbstractMatrix`: The input AbstractMatrix for which to compute the posterior probability distributions.
 """
-function categorize(protocol::GenerativeModelProtocol, x::AbstractMatrix)::AbstractMatrix
-    return _categorize(protocol.model, _shift_and_scale(protocol, x))
+function categorize(protocol::GenerativeModelProtocol, x::Matrix)::Matrix
+    return _categorize(protocol, x)
+end
+
+function _encode(protocol::GenerativeModelProtocol, x::AbstractMatrix; kwargs...)::AbstractMatrix
+    return _encode(protocol.model, _shift_and_scale(protocol, x); kwargs...)
 end
 
 """
-    encode(protocol::GenerativeModelProtocol, x::AbstractMatrix; kwargs...) -> AbstractMatrix
+    encode(protocol::GenerativeModelProtocol, x::Matrix; kwargs...) -> Matrix
 
 Encodes the data space variable `x` into a latent space variable.
 
@@ -477,12 +488,16 @@ Encodes the data space variable `x` into a latent space variable.
  - `ode_solver`: The ODE solver to use for the normalizing flow.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
-function encode(protocol::GenerativeModelProtocol, x::AbstractMatrix; kwargs...)::AbstractMatrix
+function encode(protocol::GenerativeModelProtocol, x::Matrix; kwargs...)::Matrix
+    return _encode(protocol, x; kwargs...)
+end
+
+function _encode(protocol::GenerativeModelProtocol, x::AbstractVector; kwargs...)::AbstractVector
     return _encode(protocol.model, _shift_and_scale(protocol, x); kwargs...)
 end
 
 """
-    encode(protocol::GenerativeModelProtocol, x::AbstractVector; kwargs...) -> AbstractVector
+    encode(protocol::GenerativeModelProtocol, x::Vector; kwargs...) -> Vector
 
 Encodes the data space variable `x` into a latent space variable.
 
@@ -495,11 +510,15 @@ Encodes the data space variable `x` into a latent space variable.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
 function encode(protocol::GenerativeModelProtocol, x::AbstractVector; kwargs...)::AbstractVector
-    return _encode(protocol.model, _shift_and_scale(protocol, x); kwargs...)
+    return _encode(protocol, x; kwargs...)
+end
+
+function _decode(protocol::GenerativeModelProtocol, z::AbstractMatrix; kwargs...)::AbstractMatrix
+    return _unscale_and_unshift(protocol, _decode(protocol.model, _precision(protocol).(z); kwargs...))
 end
 
 """
-    decode(protocol::GenerativeModelProtocol, z::AbstractMatrix; kwargs...) -> AbstractMatrix
+    decode(protocol::GenerativeModelProtocol, z::Matrix; kwargs...) -> Matrix
 
 Decodes the latent space representations `z` back into the data space.
 
@@ -511,12 +530,16 @@ Decodes the latent space representations `z` back into the data space.
  - `ode_solver`: The ODE solver to use for the normalizing flow.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
-function decode(protocol::GenerativeModelProtocol, z::AbstractMatrix; kwargs...)::AbstractMatrix
+function decode(protocol::GenerativeModelProtocol, z::Matrix; kwargs...)::Matrix
+    return _decode(protocol, z; kwargs...)
+end
+
+function _decode(protocol::GenerativeModelProtocol, z::AbstractVector; kwargs...)::AbstractVector
     return _unscale_and_unshift(protocol, _decode(protocol.model, _precision(protocol).(z); kwargs...))
 end
 
 """
-    decode(protocol::GenerativeModelProtocol, z::AbstractVector; kwargs...) -> AbstractVector
+    decode(protocol::GenerativeModelProtocol, z::Vector; kwargs...) -> Vector
 
 Decodes the latent space representations `z` back into the data space.
 
@@ -528,8 +551,8 @@ Decodes the latent space representations `z` back into the data space.
  - `ode_solver`: The ODE solver to use for the normalizing flow.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
-function decode(protocol::GenerativeModelProtocol, z::AbstractVector; kwargs...)::AbstractVector
-    return _unscale_and_unshift(protocol, _decode(protocol.model, _precision(protocol).(z); kwargs...))
+function decode(protocol::GenerativeModelProtocol, z::Vector; kwargs...)::Vector
+    return _decode(protocol, z; kwargs...)
 end
 
 """
@@ -624,5 +647,7 @@ include("normalizing_flow.jl")
 include("gaussian_mixture_model.jl")
 include("variational_autoencoder.jl")
 include("generative_adversarial_network.jl")
+
+include("onnx_model.jl")
 
 end

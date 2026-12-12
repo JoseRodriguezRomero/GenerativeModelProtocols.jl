@@ -1,5 +1,5 @@
 function _save_encode(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, ::GenerativeModelProtocols.VariationalAutoencoder)
-    f(x) = GenerativeModelProtocols._encode(protocol.model, x)
+    f(x) = GenerativeModelProtocols._encode(protocol, x)
 
     input_size = GenerativeModelProtocols.input_size(protocol)
     precision = GenerativeModelProtocols._precision(protocol.model)
@@ -7,7 +7,7 @@ function _save_encode(file_name::String, protocol::GenerativeModelProtocols.Gene
 end
 
 function _save_decode(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, ::GenerativeModelProtocols.VariationalAutoencoder)
-    f(z) = GenerativeModelProtocols._decode(protocol.model, z)
+    f(z) = GenerativeModelProtocols._decode(protocol, z)
 
     latent_size = GenerativeModelProtocols.latent_size(protocol)
     precision = GenerativeModelProtocols._precision(protocol.model)

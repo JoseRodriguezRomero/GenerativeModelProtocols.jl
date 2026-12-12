@@ -7,6 +7,9 @@ using Distances
 using OptimalTransport
 using Tulip
 
+using ONNXExport
+using ONNXRunTime
+
 DocMeta.setdocmeta!(
     GenerativeModelProtocols, 
     :DocTestSetup, 
@@ -23,8 +26,12 @@ ext_modules = [
     GenerativeModelProtocols,
     isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsOptimalTransportExt) : GenerativeModelProtocols.GenerativeModelProtocolsOptimalTransportExt,
     isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsDistancesExt) : GenerativeModelProtocols.GenerativeModelProtocolsDistancesExt,
-    isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsTulipExt) : GenerativeModelProtocols.GenerativeModelProtocolsTulipExt
+    isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsTulipExt) : GenerativeModelProtocols.GenerativeModelProtocolsTulipExt,
+    isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsONNXExportExt) : GenerativeModelProtocols.GenerativeModelProtocolsONNXExportExt,
+    isdefined(Base, :get_extension) ? Base.get_extension(GenerativeModelProtocols, :GenerativeModelProtocolsONNXRunTimeExt) : GenerativeModelProtocols.GenerativeModelProtocolsONNXRunTimeExt
 ]
+
+GenerativeModelProtocolsONNXRunTimeExt = ext_modules[end]
 
 makedocs(;
     plugins=[bib],

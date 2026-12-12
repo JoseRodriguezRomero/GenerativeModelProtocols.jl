@@ -1,5 +1,5 @@
 function _save_categorize(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, ::GenerativeModelProtocols.GaussianMixtureModel)
-    f(x) = GenerativeModelProtocols._categorize(protocol.model, x)
+    f(x) = GenerativeModelProtocols._categorize(protocol, x)
 
     input_size = GenerativeModelProtocols.input_size(protocol)
     precision = GenerativeModelProtocols._precision(protocol.model)
