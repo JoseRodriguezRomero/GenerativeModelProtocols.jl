@@ -22,6 +22,7 @@ GenerativeModelProtocols.GenerativeAdversarialNetwork
 GenerativeModelProtocols.NormalizingFlow
 GenerativeModelProtocolsONNXRunTimeExt.ONNXModel
 GenerativeModelProtocolsONNXExportExt.ONNXRK4
+GenerativeModelProtocolsONNXExportExt.ONNXTsit5
 ```
 
 # Methods

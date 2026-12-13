@@ -86,6 +86,11 @@ function ONNXExport.save(file_name::String, protocol::GenerativeModelProtocols.G
     end
 end
 
+using DocStringExtensions
+
+include("ode_solvers/rk4.jl")
+include("ode_solvers/tsit5.jl")
+
 include("diffusion_model.jl")
 include("gaussian_mixture_model.jl")
 include("generative_adversarial_network.jl")
