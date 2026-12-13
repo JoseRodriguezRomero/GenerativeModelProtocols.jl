@@ -1,7 +1,7 @@
 """
 $TYPEDEF
 
-A structure containing the parameters to be used for Tsitouras's explicit 5(4)
+A structure containing the parameters to be used for Tsitouras' explicit 5(4)
 Runge-Kutta method in the exported `NormalizingFlow` to the ONNX format.
 
 Load `ONNXExport` to use this structure.
