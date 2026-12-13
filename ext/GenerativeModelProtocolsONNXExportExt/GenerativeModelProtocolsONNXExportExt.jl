@@ -27,7 +27,7 @@ end
 
 function _save(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, ::GenerativeModelProtocols.AbstractGenerativeModel)
     f(n) = GenerativeModelProtocols._eval(protocol, n[1])
-    ONNXExport.save(file_name, f, ONNXExport.TypeInfo(Int64, 1, 1))
+    ONNXExport.save(file_name, f, ONNXExport.ArraySpec(Int64, 1, 1))
 end
 
 """
