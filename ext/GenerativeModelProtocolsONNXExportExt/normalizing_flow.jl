@@ -20,16 +20,16 @@ function _onnx_normalizing_flow_velocity(model)
     end
 end
 
-function _onnx_normalizing_flow_solve(model, settings::GenerativeModelProtocols.AbstractONNXODESolver)
+function _onnx_normalizing_flow_solve(model, settings::GenerativeModelProtocols.AbstractONNXODESolver, is_forward::Bool)
     precision = GenerativeModelProtocols._precision(model)
-    solver = Base.typename(typeof(settings)).wrapper
+    t0 = precision(0.0)
+    t1 = precision(1.0)
 
-    precision_settings = solver{precision}(
-        precision(settings.t0),
-        precision(settings.t1),
-        settings.t_steps,
-    )
-    return _solve(_onnx_normalizing_flow_velocity(model), precision_settings)
+    if is_forward
+        return _solve(_onnx_normalizing_flow_velocity(model), t0, t1, settings)
+    else
+        return _solve(_onnx_normalizing_flow_velocity(model), t1, t0, settings)
+    end
 end
 
 function _onnx_shift_and_scale(protocol, x)
@@ -70,7 +70,7 @@ function _save(
     file_name::String,
     protocol::GenerativeModelProtocols.GenerativeModelProtocol,
     model::GenerativeModelProtocols.NormalizingFlow;
-    ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXRK4{GenerativeModelProtocols._precision(protocol)}(0, 1, default_steps))
+    ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXTsit5(default_steps))
 
     precision = GenerativeModelProtocols._precision(model)
 
@@ -78,7 +78,7 @@ function _save(
         n_samples = n[1]
         latent_size = GenerativeModelProtocols.latent_size(protocol)
         x₀ = MLUtils.randn_like(n, precision, (latent_size, n_samples))
-        x₁ = _onnx_normalizing_flow_solve(model, ode_solver)(x₀)
+        x₁ = _onnx_normalizing_flow_solve(model, ode_solver, true)(x₀)
         return _onnx_unscale_and_unshift(protocol, x₁)
     end
 
@@ -89,10 +89,10 @@ function _save_encode(
     file_name::String,
     protocol::GenerativeModelProtocols.GenerativeModelProtocol,
     model::GenerativeModelProtocols.NormalizingFlow;
-    ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXRK4{GenerativeModelProtocols._precision(protocol)}(1, 0, default_steps))
+    ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXTsit5(default_steps))
 
     precision = GenerativeModelProtocols._precision(model)
-    solve = _onnx_normalizing_flow_solve(model, ode_solver)
+    solve = _onnx_normalizing_flow_solve(model, ode_solver, true)
     f(x) = solve(_onnx_shift_and_scale(protocol, x))
 
     input_size = GenerativeModelProtocols.input_size(protocol)
@@ -103,10 +103,10 @@ function _save_decode(
     file_name::String,
     protocol::GenerativeModelProtocols.GenerativeModelProtocol,
     model::GenerativeModelProtocols.NormalizingFlow;
-    ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXRK4{GenerativeModelProtocols._precision(protocol)}(0, 1, default_steps))
+    ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXTsit5(default_steps))
 
     precision = GenerativeModelProtocols._precision(model)
-    solve = _onnx_normalizing_flow_solve(model, ode_solver)
+    solve = _onnx_normalizing_flow_solve(model, ode_solver, false)
     f(z) = _onnx_unscale_and_unshift(protocol, solve(z))
 
     latent_size = GenerativeModelProtocols.latent_size(protocol)
