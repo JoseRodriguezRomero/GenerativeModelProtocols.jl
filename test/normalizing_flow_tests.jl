@@ -119,14 +119,11 @@ include("utility_utils/tests_base_utils.jl")
         model = GenerativeModelProtocols.NormalizingFlow(input_size)
 
         function batch_test(ode_solver)
-            test_model_onnx_export("nf.onnx", model; 
-                ode_solver = ode_solver(; t0 = 0.0f0, t1 = 1.0f0, t_steps = 25))
-            test_model_onnx_export("nf_encode.onnx", model, :encode, true;
-                ode_solver = ode_solver(; t0 = 0.0f0, t1 = 1.0f0, t_steps = 25))
-            test_model_onnx_export("nf_decode.onnx", model, :decode, true;
-                ode_solver = ode_solver(; t0 = 1.0f0, t1 = 0.0f0, t_steps = 25))
-            test_model_onnx_export("nf_categorize.onnx", model, :categorize, false;
-                ode_solver = ode_solver(; t0 = 0.0f0, t1 = 1.0f0, t_steps = 25))
+            t_steps = 25
+            test_model_onnx_export("nf.onnx", model; ode_solver = ode_solver(t_steps))
+            test_model_onnx_export("nf_encode.onnx", model, :encode, true; ode_solver = ode_solver(t_steps))
+            test_model_onnx_export("nf_decode.onnx", model, :decode, true; ode_solver = ode_solver(t_steps))
+            test_model_onnx_export("nf_categorize.onnx", model, :categorize, false; ode_solver = ode_solver(t_steps))
         end
 
         batch_test(GenerativeModelProtocols.ONNXRK4)

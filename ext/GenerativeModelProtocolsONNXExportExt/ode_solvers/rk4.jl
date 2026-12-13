@@ -9,36 +9,28 @@ Load `ONNXExport` to use this structure.
 # Structure Fields
 $TYPEDFIELDS
 """
-struct ONNXRK4{F<:AbstractFloat} <: GenerativeModelProtocols.AbstractONNXODESolver
-    """Initial integration time."""
-    t0::F
-    """Final integration time."""
-    t1::F
+struct ONNXRK4 <: GenerativeModelProtocols.AbstractONNXODESolver
     """Fixed number of integration steps."""
     t_steps::Int
+
+    function ONNXRK4(t_steps::Int)
+        t_steps > 0 || throw(ArgumentError("t_steps must be positive"))
+        return new(t_steps)
+    end
 end
 
 const default_steps = 25
 
-function ONNXRK4(; t0::AbstractFloat = 0.0f0, t1::AbstractFloat = 1.0f0, t_steps::Int = default_steps)
-    t_steps > 0 || throw(ArgumentError("t_steps must be positive"))
-    T = promote_type(typeof(t0), typeof(t1))
-    return ONNXRK4{T}(T(t0), T(t1), t_steps)
+function ONNXRK4(; t_steps::Int = default_steps)
+    return ONNXRK4(t_steps)
 end
 
-function ONNXRK4{F}(; t0::AbstractFloat = F(0.0), t1::AbstractFloat = F(1.0), t_steps::Int = default_steps) where {F<:AbstractFloat}
-    t_steps > 0 || throw(ArgumentError("t_steps must be positive"))
-    return ONNXRK4{F}(F(t0), F(t1), t_steps)
+function GenerativeModelProtocols.ONNXRK4(t_steps::Int = default_steps)
+    return ONNXRK4(; t_steps = t_steps)
 end
 
-function GenerativeModelProtocols.ONNXRK4(; t0::AbstractFloat = 0.0f0, t1::AbstractFloat = 1.0f0, t_steps::Int = default_steps)
-    return ONNXRK4(; t0 = t0, t1 = t1, t_steps = t_steps)
-end
-
-function _solve(f, settings::ONNXRK4)
+function _solve(f, t0::F, t1::F, settings::ONNXRK4) where {F<:AbstractFloat}
     settings.t_steps > 0 || throw(ArgumentError("t_steps must be positive"))
-
-    t0, t1 = settings.t0, settings.t1
     dt = (t1 - t0) / settings.t_steps
 
     function solve(u)

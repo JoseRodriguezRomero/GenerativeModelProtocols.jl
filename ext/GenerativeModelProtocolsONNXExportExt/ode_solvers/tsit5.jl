@@ -9,13 +9,14 @@ Load `ONNXExport` to use this structure.
 # Structure Fields
 $TYPEDFIELDS
 """
-struct ONNXTsit5{F<:AbstractFloat} <: GenerativeModelProtocols.AbstractONNXODESolver
-    """Initial integration time."""
-    t0::F
-    """Final integration time."""
-    t1::F
+struct ONNXTsit5 <: GenerativeModelProtocols.AbstractONNXODESolver
     """Fixed number of integration steps."""
     t_steps::Int
+
+    function ONNXTsit5(t_steps::Int)
+        t_steps > 0 || throw(ArgumentError("t_steps must be positive"))
+        return new(t_steps)
+    end
 end
 
 const default_steps = 25
@@ -31,27 +32,18 @@ const _TSIT5_TABLEAU = (
     b = (0.09646076681806523, 0.01, 0.4798896504144996, 1.379008574103742, -3.290069515436081, 2.324710524099774),
 )
 
-function ONNXTsit5(; t0::AbstractFloat = 0.0f0, t1::AbstractFloat = 1.0f0, t_steps::Int = default_steps)
-    t_steps > 0 || throw(ArgumentError("t_steps must be positive"))
-    T = promote_type(typeof(t0), typeof(t1))
-    return ONNXTsit5{T}(T(t0), T(t1), t_steps)
+function ONNXTsit5(; t_steps::Int = default_steps)
+    return ONNXTsit5(t_steps)
 end
 
-function ONNXTsit5{F}(; t0::AbstractFloat = F(0.0), t1::AbstractFloat = F(1.0), t_steps::Int = default_steps) where {F<:AbstractFloat}
-    t_steps > 0 || throw(ArgumentError("t_steps must be positive"))
-    return ONNXTsit5{F}(F(t0), F(t1), t_steps)
+function GenerativeModelProtocols.ONNXTsit5(t_steps::Int = default_steps)
+    return ONNXTsit5(; t_steps = t_steps)
 end
 
-function GenerativeModelProtocols.ONNXTsit5(; t0::AbstractFloat = 0.0f0, t1::AbstractFloat = 1.0f0, t_steps::Int = default_steps)
-    return ONNXTsit5(; t0 = t0, t1 = t1, t_steps = t_steps)
-end
-
-function _solve(f, settings::ONNXTsit5)
+function _solve(f, t0::F, t1::F, settings::ONNXTsit5) where {F<:AbstractFloat}
     settings.t_steps > 0 || throw(ArgumentError("t_steps must be positive"))
 
-    t0, t1 = settings.t0, settings.t1
     dt = (t1 - t0) / settings.t_steps
-    F = typeof(dt)
 
     c₂, c₃, c₄, c₅, c₆ = map(F, _TSIT5_TABLEAU.c)
     a₃₁, a₃₂ = map(F, _TSIT5_TABLEAU.a[1])
