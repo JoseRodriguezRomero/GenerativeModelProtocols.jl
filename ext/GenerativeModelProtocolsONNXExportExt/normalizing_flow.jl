@@ -82,7 +82,7 @@ function _save(
         return _onnx_unscale_and_unshift(protocol, x₁)
     end
 
-    ONNXExport.save(file_name, f, ONNXExport.TypeInfo(Int64, 1, 1))
+    ONNXExport.save(file_name, f, ONNXExport.ArraySpec(Int64, 1, 1))
 end
 
 function _save_encode(
@@ -96,7 +96,7 @@ function _save_encode(
     f(x) = solve(_onnx_shift_and_scale(protocol, x))
 
     input_size = GenerativeModelProtocols.input_size(protocol)
-    ONNXExport.save(file_name, f, ONNXExport.TypeInfo(precision, input_size, :A))
+    ONNXExport.save(file_name, f, ONNXExport.ArraySpec(precision, input_size, :A))
 end
 
 function _save_decode(
@@ -110,5 +110,5 @@ function _save_decode(
     f(z) = _onnx_unscale_and_unshift(protocol, solve(z))
 
     latent_size = GenerativeModelProtocols.latent_size(protocol)
-    ONNXExport.save(file_name, f, ONNXExport.TypeInfo(precision, latent_size, :A))
+    ONNXExport.save(file_name, f, ONNXExport.ArraySpec(precision, latent_size, :A))
 end

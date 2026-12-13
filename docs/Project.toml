@@ -14,5 +14,5 @@ Tulip = "6dd1b50a-3aae-11e9-10b5-ef983d2400fa"
 GenerativeModelProtocols = {path = ".."}
 
 [compat]
-ONNXExport = "0.1"
+ONNXExport = "0.2"
 ONNXRunTime = "2"
