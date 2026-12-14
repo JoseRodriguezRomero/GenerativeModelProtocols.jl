@@ -92,7 +92,7 @@ function _save_encode(
     ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXTsit5(default_steps))
 
     precision = GenerativeModelProtocols._precision(model)
-    solve = _onnx_normalizing_flow_solve(model, ode_solver, true)
+    solve = _onnx_normalizing_flow_solve(model, ode_solver, false)
     f(x) = solve(_onnx_shift_and_scale(protocol, x))
 
     input_size = GenerativeModelProtocols.input_size(protocol)
@@ -106,7 +106,7 @@ function _save_decode(
     ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXTsit5(default_steps))
 
     precision = GenerativeModelProtocols._precision(model)
-    solve = _onnx_normalizing_flow_solve(model, ode_solver, false)
+    solve = _onnx_normalizing_flow_solve(model, ode_solver, true)
     f(z) = _onnx_unscale_and_unshift(protocol, solve(z))
 
     latent_size = GenerativeModelProtocols.latent_size(protocol)
