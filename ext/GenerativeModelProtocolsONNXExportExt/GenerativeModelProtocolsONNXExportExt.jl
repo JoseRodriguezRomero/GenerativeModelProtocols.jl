@@ -90,6 +90,8 @@ using DocStringExtensions
 
 include("ode_solvers/rk4.jl")
 include("ode_solvers/tsit5.jl")
+include("ode_solvers/euler.jl")
+include("ode_solvers/heun.jl")
 
 include("diffusion_model.jl")
 include("gaussian_mixture_model.jl")

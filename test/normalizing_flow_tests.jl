@@ -126,6 +126,8 @@ include("utility_utils/tests_base_utils.jl")
             test_model_onnx_export("nf_categorize.onnx", model, :categorize, false; ode_solver = ode_solver(t_steps))
         end
 
+        batch_test(GenerativeModelProtocols.ONNXEuler)
+        batch_test(GenerativeModelProtocols.ONNXHeun)
         batch_test(GenerativeModelProtocols.ONNXRK4)
         batch_test(GenerativeModelProtocols.ONNXTsit5) 
     end
