@@ -23,42 +23,29 @@ function _flatten_parameters(parameters)
     return vcat(flattened...)
 end
 
-function _unflatten_parameters(parameters, packed, offset = Ref(1))
-    pending = Any[(parameters, false)]
-    unflattened = Any[]
-    while !isempty(pending)
-        node, expanded = pop!(pending)
-        if node isa NamedTuple
-            if expanded
-                children = Vector{Any}(undef, length(node))
-                for i in length(node):-1:1
-                    children[i] = pop!(unflattened)
-                end
-                push!(unflattened, NamedTuple{keys(node)}(Tuple(children)))
-            else
-                push!(pending, (node, true))
-                for child in Iterators.reverse(values(node))
-                    push!(pending, (child, false))
-                end
-            end
-        else
-            num_parameters = length(node)
-            parameter_range = offset[]:(offset[] + num_parameters - 1)
-            push!(unflattened, reshape(packed[parameter_range], size(node)))
-            offset[] += num_parameters
-        end
+function _unflatten_parameters(parameters::NamedTuple, packed, offset = Ref(1))
+    children = map(values(parameters)) do child
+        _unflatten_node(child, packed, offset)
     end
-    return only(unflattened)
+    return NamedTuple{keys(parameters)}(children)
+end
+
+function _unflatten_node(parameters::NamedTuple, packed, offset)
+    return _unflatten_parameters(parameters, packed, offset)
+end
+
+function _unflatten_node(parameters::AbstractArray, packed, offset)
+    n = length(parameters)
+    range = offset[]:(offset[] + n - 1)
+    offset[] += n
+    return reshape(packed[range], size(parameters))
 end
 
 function _scan_hidden_layers_compatible(layers, params)
     length(layers) > 3 || return false
-    for layer in layers
-        layer isa Dense || return false
-    end
+    all(layer -> layer isa Dense, layers) || return false
 
-    hidden = 2:(length(layers) - 1)
-    for i in hidden
+    for i in 2:(length(layers) - 1)
         if !(typeof(layers[i]) === typeof(layers[2]) &&
             layers[i].activation === layers[2].activation &&
             params[i].weight isa AbstractArray &&
@@ -76,14 +63,19 @@ function _apply_chain(chain, ps, st, x)
     _scan_hidden_layers_compatible(layers, params) || return chain(x, ps, st)
 
     x, _ = layers[1](x, params[1], states[1])
+
     hidden = 2:(length(layers) - 1)
     inputs = hcat((_flatten_parameters(params[i]) for i in hidden)...)
+
     x = _scan(
-        (x, p) -> first(layers[2](x, _unflatten_parameters(params[2], p), states[2])),
+        (carry, p) -> first(
+            layers[2](carry, _unflatten_parameters(params[2], p), states[2]),
+        ),
         x,
         inputs;
         input_axis = 2,
     )
+
     return layers[end](x, params[end], states[end])
 end
 
