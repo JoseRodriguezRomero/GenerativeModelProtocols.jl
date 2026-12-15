@@ -78,7 +78,8 @@ makedocs(;
             "Using Reactant.jl" => "examples/using_reactant/using_reactant.md",
             "Customizing Models" => "examples/customizing_models/customizing_models.md",
             "Data Normalization" => "examples/data_normalization/data_normalization.md",
-            "Saving and Loading Models" => "examples/save_load/save_load.md"
+            "Saving and Loading Models" => "examples/save_load/save_load.md",
+            "ONNX Support" => "examples/onnx/onnx.md"
         ],
         "References" => "references.md"
     ],
