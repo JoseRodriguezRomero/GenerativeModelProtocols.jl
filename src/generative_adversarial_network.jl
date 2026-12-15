@@ -177,64 +177,14 @@ function _gan_discriminate(discriminator, x, ps, st)
     return disc_val, (discriminator = st_val,)
 end
 
-function _gan_penalty_model(discriminator::Chain)
-    layers = ()
-
-    for layer in values(discriminator.layers)
-
-        if layer isa Dense && layer.activation !== identity
-            linear_layer = Dense(
-                layer.in_dims => layer.out_dims,
-                identity;
-                use_bias=layer.use_bias
-            )
-            activation_layer = Lux.WrappedFunction(
-                Base.Fix1(broadcast, layer.activation)
-            )
-
-            layers = (layers..., linear_layer, activation_layer)
-        else
-            layers = (layers..., layer)
-        end
-    end
-
-    return Chain(layers...)
-end
-
-function _gan_penalty_parameters(discriminator::Chain, penalty_model::Chain, ps, st)
-    layer_ps = ()
-    layer_st = ()
-
-    for (layer_name, layer) in zip(keys(discriminator.layers), values(discriminator.layers))
-        ps_layer = getproperty(ps.discriminator, layer_name)
-        st_layer = getproperty(st.discriminator, layer_name)
-
-        if layer isa Dense && layer.activation !== identity
-            layer_ps = (layer_ps..., ps_layer, NamedTuple())
-            layer_st = (layer_st..., st_layer, NamedTuple())
-        else
-            layer_ps = (layer_ps..., ps_layer)
-            layer_st = (layer_st..., st_layer)
-        end
-    end
-
-    return (
-        NamedTuple{keys(penalty_model.layers)}(layer_ps),
-        NamedTuple{keys(penalty_model.layers)}(layer_st)
-    )
-end
-
-function _gan_grad_penalty(
-    discriminator, penalty_model, real_data, fake_data, a::AbstractFloat, ps, st, ϵ
-)
+function _gan_grad_penalty(discriminator, real_data, fake_data, a::AbstractFloat, ps, st, ϵ)
     T = eltype(real_data)
     interpolates = ϵ .* real_data .+ (T(1.0) .- ϵ) .* fake_data
 
-    penalty_ps, penalty_st = _gan_penalty_parameters(discriminator, penalty_model, ps, st)
     stateful_discriminator = Lux.StatefulLuxLayer(
-        penalty_model,
-        penalty_ps,
-        penalty_st
+        discriminator,
+        ps.discriminator,
+        st.discriminator,
     )
     objective = x -> sum(stateful_discriminator(x))
 
@@ -269,7 +219,7 @@ function _gan_make_fake_recon_data(encoders, decoders, ps_vae, st_vae, real_data
 end
 
 function _gan_disc_loss(
-    discriminator, penalty_model, ps_disc, st_disc,
+    discriminator, ps_disc, st_disc,
     real_data, fake_data, recon_data,
     grad_penalty::Bool, λ::AbstractFloat, a::AbstractFloat, ϵ)
     
@@ -283,10 +233,10 @@ function _gan_disc_loss(
 
     if grad_penalty
         fake_data_grad_penalty, st_disc = _gan_grad_penalty(
-            discriminator, penalty_model, real_data, fake_data, a, ps_disc, st_disc, ϵ
+            discriminator, real_data, fake_data, a, ps_disc, st_disc, ϵ
         )
         recon_data_grad_penalty, st_disc = _gan_grad_penalty(
-            discriminator, penalty_model, real_data, recon_data, a, ps_disc, st_disc, ϵ
+            discriminator, real_data, recon_data, a, ps_disc, st_disc, ϵ
         )
 
         w_loss += T(0.5) * λ * (fake_data_grad_penalty + recon_data_grad_penalty)
@@ -378,8 +328,6 @@ function _train!(protocol::GenerativeModelProtocol, model::GenerativeAdversarial
         real_data_init, latent_data_init, ps_vae.encoders, st_vae.encoders
     )
 
-    penalty_discriminator = _gan_penalty_model(discriminator)
-
     decode_vae = _function_device_dispatch(
         device, _decode_vae(decoders, latent_dim),
         latent_data_init, ps_vae.decoders, st_vae.decoders
@@ -400,7 +348,7 @@ function _train!(protocol::GenerativeModelProtocol, model::GenerativeAdversarial
             )
 
             _objective = (ps_disc, st_disc) -> _gan_disc_loss(
-                discriminator, penalty_discriminator, ps_disc, st_disc,
+                discriminator, ps_disc, st_disc,
                 real_data, fake_data, recon_data,
                 do_grad_penalty, λ_device, a_device, ϵ
             )

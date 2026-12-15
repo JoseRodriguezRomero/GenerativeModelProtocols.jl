@@ -407,19 +407,20 @@ function _decode_vae(decoders::NamedTuple{LayerNames, <:Tuple{Vararg{Chain}}}, l
     end
 end
 
-function _vae_elbo( encode_vae, decode_vae, β::AbstractFloat, x, z, ps, st)
+function _vae_elbo(encode_vae, decode_vae, β::AbstractFloat, x, z, ps, st)
     T = eltype(x)
     μ_enc, σ_enc, logσ²_enc, _st_enc = encode_vae(x, z, ps.encoders, st.encoders)
     μ_dec, σ_dec, logσ²_dec, x̂, _st_dec = decode_vae(z, ps.decoders, st.decoders)
 
     recon_loss = T(0.5) * mean(sum((x .- x̂) .^ 2, dims = 1))
 
-    kl_sum = zero(T)
-    for i in eachindex(μ_enc)
-        kl_elements = logσ²_dec[i] .- logσ²_enc[i] .+
-            (σ_enc[i].^2 .+ (μ_enc[i] .- μ_dec[i]).^2) ./ σ_dec[i].^2 .- T(1.0)
-        kl_sum += sum(kl_elements)
+    kl_terms = map(μ_enc, σ_enc, logσ²_enc, μ_dec, σ_dec, logσ²_dec) do μe, σe, logσ²e, μd, σd, logσ²d
+        kl_elements = logσ²d .- logσ²e .+
+            (σe .^ 2 .+ (μe .- μd) .^ 2) ./ σd .^ 2 .- T(1.0)
+        sum(kl_elements)
     end
+    kl_sum = mapreduce(identity, +, kl_terms)
+
     kl_loss = T(0.5) * kl_sum / (size(x, 2) * length(μ_enc))
 
     _st = (encoders = _st_enc, decoders = _st_dec)
