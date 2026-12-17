@@ -277,7 +277,7 @@ function _train!(protocol::GenerativeModelProtocol, model::DiffusionModel;
             t_raw_int = Int.(t_raw)
             xₜ, ϵ_true, rng_trace = forward_diffusion(ᾱ_device, x, t_raw_int, rng_trace)
 
-            ϵ_pred, s_new = _eval_base_tabular_denoiser(denoiser_model, xₜ, t_raw, p, s)
+            ϵ_pred, s_new = _sample_base_tabular_denoiser(denoiser_model, xₜ, t_raw, p, s)
             return mean(abs2, ϵ_pred .- ϵ_true), s_new, rng_trace
         end
 
@@ -394,7 +394,7 @@ function _decode(model::DiffusionModel, z::AbstractVector)::AbstractVector
     return _decode(model, reshape(z, :, 1))[:]
 end
 
-function _eval(model::DiffusionModel, n_samples::Number)
+function _sample(model::DiffusionModel, n_samples::Number)
     FP = _precision(model)
     num_features = _output_size(model.denoiser_model.output_projection)
     num_steps = model.denoiser_model.T
@@ -402,6 +402,6 @@ function _eval(model::DiffusionModel, n_samples::Number)
     return _decode(model, noise[:, :, 1], noise)
 end
 
-function _eval(model::DiffusionModel)
-    return _eval(model, 1)[:]
+function _sample(model::DiffusionModel)
+    return _sample(model, 1)[:]
 end

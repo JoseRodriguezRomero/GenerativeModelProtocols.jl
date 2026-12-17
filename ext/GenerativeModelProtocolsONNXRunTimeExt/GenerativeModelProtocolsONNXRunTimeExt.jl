@@ -177,7 +177,7 @@ function GenerativeModelProtocols._precision(model::ONNXModel)::Type
     return ONNXRunTime.CAPI.juliatype(element_type)
 end
 
-function GenerativeModelProtocols._eval(model::ONNXModel, n_samples::Int)
+function GenerativeModelProtocols._sample(model::ONNXModel, n_samples::Int)
     isnothing(model.eval) && throw(ArgumentError("This ONNXModel has no eval session."))
     input_label = "n_samples"
     output_label = "synthetic_data"
@@ -190,8 +190,8 @@ function GenerativeModelProtocols._eval(model::ONNXModel, n_samples::Int)
     return permutedims(Matrix(model.eval(Dict(input_label => sample_count_input))[output_label]))
 end
 
-function GenerativeModelProtocols._eval(model::ONNXModel)
-    return GenerativeModelProtocols._eval(model, 1)[:]
+function GenerativeModelProtocols._sample(model::ONNXModel)
+    return GenerativeModelProtocols._sample(model, 1)[:]
 end
 
 function GenerativeModelProtocols._encode(model::ONNXModel, x::Matrix)::Matrix

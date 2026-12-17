@@ -662,11 +662,11 @@ function _decode(model::VariationalAutoencoder, z::AbstractVector)
     return _decode(model, reshape(z,:,1))[:]
 end
 
-function _eval(model::VariationalAutoencoder, n_samples::Number)
+function _sample(model::VariationalAutoencoder, n_samples::Number)
     z = randn_like([_precision(model).(1.0)], (_latent_size(model), n_samples))
     return _decode(model, z)
 end
 
-function _eval(model::VariationalAutoencoder)
-    return _eval(model, 1)[:]
+function _sample(model::VariationalAutoencoder)
+    return _sample(model, 1)[:]
 end
