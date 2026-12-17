@@ -66,7 +66,7 @@ function _onnx_unscale_and_unshift(protocol, x)
     return result .* reshape(scales, :, 1) .+ reshape(shifts, :, 1)
 end
 
-function _save(
+function _save_sample(
     file_name::String,
     protocol::GenerativeModelProtocols.GenerativeModelProtocol,
     model::GenerativeModelProtocols.NormalizingFlow;

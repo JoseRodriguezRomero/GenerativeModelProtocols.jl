@@ -238,11 +238,11 @@ function _decode(model::NormalizingFlow, z::AbstractVector; ode_solver = nothing
     return _decode(model, reshape(z,:,1); ode_solver = ode_solver, t_final = t_final)[:]
 end
 
-function _eval(model::NormalizingFlow, n_samples::Number; ode_solver = nothing)
+function _sample(model::NormalizingFlow, n_samples::Number; ode_solver = nothing)
     x₀ = randn_like([_precision(model).(1.0)], (_latent_size(model), n_samples))
     return _normalizing_flow_ode_solve_forward(x₀, model, ode_solver)
 end
 
-function _eval(model::NormalizingFlow; ode_solver = nothing)
-    return _eval(model, 1; ode_solver = ode_solver)[:]
+function _sample(model::NormalizingFlow; ode_solver = nothing)
+    return _sample(model, 1; ode_solver = ode_solver)[:]
 end

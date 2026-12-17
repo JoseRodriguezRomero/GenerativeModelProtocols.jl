@@ -476,12 +476,12 @@ function _train!(protocol::GenerativeModelProtocol, model::GenerativeAdversarial
     return log_trace
 end
 
-function _eval(model::GenerativeAdversarialNetwork, n_samples::Number)
-    return _eval(model.vae_model, n_samples)
+function _sample(model::GenerativeAdversarialNetwork, n_samples::Number)
+    return _sample(model.vae_model, n_samples)
 end
 
-function _eval(model::GenerativeAdversarialNetwork)
-    return _eval(model, 1)[:]
+function _sample(model::GenerativeAdversarialNetwork)
+    return _sample(model, 1)[:]
 end
 
 function _categorize(model::GenerativeAdversarialNetwork, x::AbstractMatrix)::AbstractMatrix

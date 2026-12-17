@@ -413,21 +413,21 @@ function _unscale_and_unshift(protocol::GenerativeModelProtocol, x::AbstractVect
     return _unscale_and_unshift(protocol, reshape(x, :, 1))[:]
 end
 
-function _eval(protocol::GenerativeModelProtocol, n_samples::Number; kwargs...)
+function _sample(protocol::GenerativeModelProtocol, n_samples::Number; kwargs...)
     sample_count = n_samples isa Integer ? Int(n_samples) : n_samples
-    return _unscale_and_unshift(protocol, _eval(protocol.model, sample_count; kwargs...))
+    return _unscale_and_unshift(protocol, _sample(protocol.model, sample_count; kwargs...))
 end
 
 function (protocol::GenerativeModelProtocol)(n_samples::Int; kwargs...)
-    return _eval(protocol, n_samples; kwargs...)
+    return _sample(protocol, n_samples; kwargs...)
 end
 
 function (protocol::GenerativeModelProtocol)(; kwargs...)
-    return _unscale_and_unshift(protocol, _eval(protocol.model; kwargs...))
+    return _unscale_and_unshift(protocol, _sample(protocol.model; kwargs...))
 end
 
 function (protocol::GenerativeModelProtocol)(category_index::Int, n_samples::Int)
-    return _unscale_and_unshift(protocol, _eval(protocol.model, category_index, n_samples))
+    return _unscale_and_unshift(protocol, _sample(protocol.model, category_index, n_samples))
 end
 
 function _categorize(protocol::GenerativeModelProtocol, x::AbstractVector)::AbstractVector

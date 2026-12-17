@@ -346,7 +346,7 @@ function _precision(model::GaussianMixtureModel)
     return eltype(model._ps[].predictor_network[1].weight)
 end
 
-function _eval(model::GaussianMixtureModel, category::Number, n_samples::Number)
+function _sample(model::GaussianMixtureModel, category::Number, n_samples::Number)
     T = _precision(model)
     D = size(model.μ, 2)
     synthetic_X = randn_like(model.μ, (D, n_samples))
@@ -361,7 +361,7 @@ function _eval(model::GaussianMixtureModel, category::Number, n_samples::Number)
     return synthetic_X
 end
 
-function _eval(model::GaussianMixtureModel, n_samples::Number)
+function _sample(model::GaussianMixtureModel, n_samples::Number)
     D = size(model.μ, 2)
 
     T = _precision(model)
@@ -378,8 +378,8 @@ function _eval(model::GaussianMixtureModel, n_samples::Number)
     return means .+ standard_deviations .* noise
 end
 
-function _eval(model::GaussianMixtureModel)
-    return _eval(model, 1)[:]
+function _sample(model::GaussianMixtureModel)
+    return _sample(model, 1)[:]
 end
 
 function _categorize_predictor(model::GaussianMixtureModel, x)

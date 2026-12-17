@@ -375,7 +375,7 @@ function _scan_denoiser_layers(m, x, context, ps, step_layer)
     return _scan(scan_layer, x, inputs; input_axis = 2)
 end
 
-function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
+function _sample_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
     static_time_features = compute_sinusoidal_frequencies(t, m.T, m.max_period)
 
     learned_time_context, new_time_st = _tabular_time_embedding(m.time_embedding_mlp, static_time_features, ps.time_embedding_mlp, st.time_embedding_mlp, _is_scan_tracing_input(x))
@@ -418,10 +418,10 @@ function _eval_base_tabular_denoiser(m::NamedTuple, x, t, ps, st)
     return out_features, updated_st
 end
 
-function _eval(m::TabularDenoiser, x, t, ps, st)
-    return _eval_base_tabular_denoiser(_to_named_tuple(m), x, t, ps, st)
+function _sample(m::TabularDenoiser, x, t, ps, st)
+    return _sample_base_tabular_denoiser(_to_named_tuple(m), x, t, ps, st)
 end
 
 function (m::TabularDenoiser)(x, t)
-    return first(_eval(m, x, t, m._ps[], m._st[]))
+    return first(_sample(m, x, t, m._ps[], m._st[]))
 end
