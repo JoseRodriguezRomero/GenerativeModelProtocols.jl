@@ -74,15 +74,19 @@ function _save(
 
     precision = GenerativeModelProtocols._precision(model)
 
-    f(n) = begin
-        n_samples = n[1]
+    f(n_samples) = begin
         latent_size = GenerativeModelProtocols.latent_size(protocol)
-        x₀ = MLUtils.randn_like(n, precision, (latent_size, n_samples))
+        x₀ = randn(ONNXExport.ProbeRNG(), precision, latent_size, n_samples[])
         x₁ = _onnx_normalizing_flow_solve(model, ode_solver, true)(x₀)
         return _onnx_unscale_and_unshift(protocol, x₁)
     end
 
-    ONNXExport.save(file_name, f, ONNXExport.ArraySpec(Int64, 1, 1))
+    ONNXExport.save(
+        file_name,
+        f,
+        ONNXExport.ArraySpec(Int64; name = "n_samples");
+        output_names = ("synthetic_data",),
+    )
 end
 
 function _save_encode(
@@ -93,10 +97,15 @@ function _save_encode(
 
     precision = GenerativeModelProtocols._precision(model)
     solve = _onnx_normalizing_flow_solve(model, ode_solver, false)
-    f(x) = solve(_onnx_shift_and_scale(protocol, x))
+    f(decoded_data) = solve(_onnx_shift_and_scale(protocol, decoded_data))
 
     input_size = GenerativeModelProtocols.input_size(protocol)
-    ONNXExport.save(file_name, f, ONNXExport.ArraySpec(precision, input_size, :A))
+    ONNXExport.save(
+        file_name,
+        f,
+        ONNXExport.ArraySpec(precision, input_size, :A; name = "decoded_data");
+        output_names = ("encoded_data",),
+    )
 end
 
 function _save_decode(
@@ -107,8 +116,13 @@ function _save_decode(
 
     precision = GenerativeModelProtocols._precision(model)
     solve = _onnx_normalizing_flow_solve(model, ode_solver, true)
-    f(z) = _onnx_unscale_and_unshift(protocol, solve(z))
+    f(encoded_data) = _onnx_unscale_and_unshift(protocol, solve(encoded_data))
 
     latent_size = GenerativeModelProtocols.latent_size(protocol)
-    ONNXExport.save(file_name, f, ONNXExport.ArraySpec(precision, latent_size, :A))
+    ONNXExport.save(
+        file_name,
+        f,
+        ONNXExport.ArraySpec(precision, latent_size, :A; name = "encoded_data");
+        output_names = ("decoded_data",),
+    )
 end

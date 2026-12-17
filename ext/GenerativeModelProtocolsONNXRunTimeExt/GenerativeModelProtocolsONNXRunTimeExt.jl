@@ -63,13 +63,26 @@ function GenerativeModelProtocols.ONNXModel(;
     )
 end
 
-function _onnx_tensor_info(session::ONNXRunTime.InferenceSession, io::Symbol)
+function _onnx_tensor_info(
+    session::ONNXRunTime.InferenceSession,
+    io::Symbol,
+    name::String,
+)
+    names, get_type_info = if io === :input
+        ONNXRunTime.input_names(session), session.api.SessionGetInputTypeInfo
+    elseif io === :output
+        ONNXRunTime.output_names(session), session.api.SessionGetOutputTypeInfo
+    else
+        throw(ArgumentError("ONNX tensor direction must be :input or :output, got :$io."))
+    end
+    index = findfirst(==(name), names)
+    isnothing(index) && throw(ArgumentError("The ONNX session has no $(io) named $(name)."))
+
     api = session.api
     type_info_ptr = Ref{Ptr{Cvoid}}(C_NULL)
-    get_type_info = io == :input ? api.SessionGetInputTypeInfo : api.SessionGetOutputTypeInfo
     status = @ccall $(get_type_info)(
         session.session::Ptr{Cvoid},
-        Csize_t(0)::Csize_t,
+        Csize_t(index - 1)::Csize_t,
         type_info_ptr::Ptr{Ptr{Cvoid}},
     )::ONNXRunTime.CAPI.OrtStatusPtr
     type_info = ONNXRunTime.CAPI.into_julia(
@@ -86,13 +99,17 @@ function _onnx_tensor_info(session::ONNXRunTime.InferenceSession, io::Symbol)
     return ONNXRunTime.CAPI.OrtTensorTypeAndShapeInfo(tensor_info_ptr[], Any[type_info])
 end
 
-function _onnx_tensor_dimensions(session::ONNXRunTime.InferenceSession, io::Symbol)::Vector{Int64}
-    tensor_info = _onnx_tensor_info(session, io)
+function _onnx_tensor_dimensions(
+    session::ONNXRunTime.InferenceSession,
+    io::Symbol,
+    name::String,
+)::Vector{Int64}
+    tensor_info = _onnx_tensor_info(session, io, name)
     return ONNXRunTime.CAPI.GetDimensions(session.api, tensor_info)
 end
 
-function _onnx_size(session::ONNXRunTime.InferenceSession, io::Symbol)::Int
-    dims = _onnx_tensor_dimensions(session, io)
+function _onnx_size(session::ONNXRunTime.InferenceSession, io::Symbol, name::String)::Int
+    dims = _onnx_tensor_dimensions(session, io, name)
     dimension_index = findlast(dimension -> dimension > 0, dims)
     isnothing(dimension_index) && throw(ArgumentError(
         "The ONNX session does not declare a static $(io) feature dimension."
@@ -102,13 +119,13 @@ end
 
 function GenerativeModelProtocols._input_size(model::ONNXModel)::Int
     if !isnothing(model.eval)
-        return size(GenerativeModelProtocols._eval(model, 1), 1)
+        return _onnx_size(model.eval, :output, "synthetic_data")
     elseif !isnothing(model.encode)
-        return _onnx_size(model.encode, :input)
+        return _onnx_size(model.encode, :input, "decoded_data")
     elseif !isnothing(model.decode)
-        return _onnx_size(model.decode, :output)
+        return _onnx_size(model.decode, :output, "decoded_data")
     elseif !isnothing(model.categorize)
-        return _onnx_size(model.categorize, :input)
+        return _onnx_size(model.categorize, :input, "input_data")
     else
         throw(ArgumentError("Cannot infer the data-space size from an ONNXModel with no loaded sessions."))
     end
@@ -116,11 +133,11 @@ end
 
 function GenerativeModelProtocols._latent_size(model::ONNXModel)::Int
     if !isnothing(model.encode)
-        return _onnx_size(model.encode, :output)
+        return _onnx_size(model.encode, :output, "encoded_data")
     elseif !isnothing(model.decode)
-        return _onnx_size(model.decode, :input)
+        return _onnx_size(model.decode, :input, "encoded_data")
     elseif !isnothing(model.categorize)
-        return _onnx_size(model.categorize, :output)
+        return _onnx_size(model.categorize, :output, "output")
     elseif !isnothing(model.eval)
         return GenerativeModelProtocols._input_size(model)
     else
@@ -130,42 +147,47 @@ end
 
 function GenerativeModelProtocols._output_size(model::ONNXModel)::Int
     if !isnothing(model.eval)
-        return size(GenerativeModelProtocols._eval(model, 1), 1)
+        return _onnx_size(model.eval, :output, "synthetic_data")
     elseif !isnothing(model.decode)
-        return _onnx_size(model.decode, :output)
+        return _onnx_size(model.decode, :output, "decoded_data")
     elseif !isnothing(model.encode)
-        return _onnx_size(model.encode, :output)
+        return _onnx_size(model.encode, :output, "encoded_data")
     elseif !isnothing(model.categorize)
-        return _onnx_size(model.categorize, :output)
+        return _onnx_size(model.categorize, :output, "output")
     else
         throw(ArgumentError("Cannot infer the output size from an ONNXModel with no loaded sessions."))
     end
 end
 
 function GenerativeModelProtocols._precision(model::ONNXModel)::Type
-    session = if !isnothing(model.eval)
-        model.eval
+    session, output_name = if !isnothing(model.eval)
+        (model.eval, "synthetic_data")
     elseif !isnothing(model.decode)
-        model.decode
+        (model.decode, "decoded_data")
     elseif !isnothing(model.encode)
-        model.encode
+        (model.encode, "encoded_data")
     elseif !isnothing(model.categorize)
-        model.categorize
+        (model.categorize, "output")
     else
         throw(ArgumentError("Cannot infer the precision from an ONNXModel with no loaded sessions."))
     end
 
-    tensor_info = _onnx_tensor_info(session, :output)
+    tensor_info = _onnx_tensor_info(session, :output, output_name)
     element_type = ONNXRunTime.CAPI.GetTensorElementType(session.api, tensor_info)
     return ONNXRunTime.CAPI.juliatype(element_type)
 end
 
 function GenerativeModelProtocols._eval(model::ONNXModel, n_samples::Int)
     isnothing(model.eval) && throw(ArgumentError("This ONNXModel has no eval session."))
-    input_label = only(ONNXRunTime.input_names(model.eval))
-    output_label = only(ONNXRunTime.output_names(model.eval))
+    input_label = "n_samples"
+    output_label = "synthetic_data"
+    input_dims = _onnx_tensor_dimensions(model.eval, :input, input_label)
+    all(dimension -> dimension <= 1, input_dims) || throw(ArgumentError(
+        "The ONNX sample-count input must have a scalar or singleton shape."
+    ))
+    sample_count_input = fill(n_samples, ntuple(_ -> 1, length(input_dims)))
 
-    return permutedims(Matrix(model.eval(Dict(input_label => [n_samples;;]))[output_label]))
+    return permutedims(Matrix(model.eval(Dict(input_label => sample_count_input))[output_label]))
 end
 
 function GenerativeModelProtocols._eval(model::ONNXModel)
@@ -174,8 +196,8 @@ end
 
 function GenerativeModelProtocols._encode(model::ONNXModel, x::Matrix)::Matrix
     isnothing(model.encode) && throw(ArgumentError("This ONNXModel has no encode session."))
-    input_label = only(ONNXRunTime.input_names(model.encode))
-    output_label = only(ONNXRunTime.output_names(model.encode))
+    input_label = "decoded_data"
+    output_label = "encoded_data"
 
     return permutedims(Matrix(model.encode(Dict(input_label => permutedims(x)))[output_label]))
 end
@@ -186,8 +208,8 @@ end
 
 function GenerativeModelProtocols._decode(model::ONNXModel, z::Matrix)::Matrix
     isnothing(model.decode) && throw(ArgumentError("This ONNXModel has no decode session."))
-    input_label = only(ONNXRunTime.input_names(model.decode))
-    output_label = only(ONNXRunTime.output_names(model.decode))
+    input_label = "encoded_data"
+    output_label = "decoded_data"
 
     return permutedims(Matrix(model.decode(Dict(input_label => permutedims(z)))[output_label]))
 end
@@ -198,8 +220,8 @@ end
 
 function GenerativeModelProtocols._categorize(model::ONNXModel, x::Matrix)::Matrix
     isnothing(model.categorize) && throw(ArgumentError("This ONNXModel has no categorize session."))
-    input_label = only(ONNXRunTime.input_names(model.categorize))
-    output_label = only(ONNXRunTime.output_names(model.categorize))
+    input_label = "input_data"
+    output_label = "output"
 
     return permutedims(Matrix(model.categorize(Dict(input_label => permutedims(x)))[output_label]))
 end
