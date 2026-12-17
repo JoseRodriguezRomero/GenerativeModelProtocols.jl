@@ -26,8 +26,13 @@ function GenerativeModelProtocols._scan(
 end
 
 function _save(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, ::GenerativeModelProtocols.AbstractGenerativeModel)
-    f(n) = GenerativeModelProtocols._eval(protocol, n[1])
-    ONNXExport.save(file_name, f, ONNXExport.ArraySpec(Int64, 1, 1))
+    f(n_samples) = GenerativeModelProtocols._eval(protocol, n_samples[])
+    ONNXExport.save(
+        file_name,
+        f,
+        ONNXExport.ArraySpec(Int64; name = "n_samples");
+        output_names = ("synthetic_data",),
+    )
 end
 
 """
@@ -84,6 +89,43 @@ function ONNXExport.save(file_name::String, protocol::GenerativeModelProtocols.G
     else
         throw(ArgumentError("$(nameof(f)) : Unsupported function/method for ONNX export."))
     end
+end
+
+_base_encode(protocol) = decoded_data -> GenerativeModelProtocols._encode(protocol, decoded_data)
+_base_decode(protocol) = encoded_data -> GenerativeModelProtocols._decode(protocol, encoded_data)
+_base_categorize(protocol) = input_data -> GenerativeModelProtocols._categorize(protocol, input_data)
+
+function _base_save_encode(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol)
+    input_size = GenerativeModelProtocols.input_size(protocol)
+    precision = GenerativeModelProtocols._precision(protocol.model)
+    ONNXExport.save(
+        file_name,
+        _base_encode(protocol),
+        ONNXExport.ArraySpec(precision, input_size, :A; name = "decoded_data");
+        output_names = ("encoded_data",),
+    )
+end
+
+function _base_save_decode(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol)
+    latent_size = GenerativeModelProtocols.latent_size(protocol)
+    precision = GenerativeModelProtocols._precision(protocol.model)
+    ONNXExport.save(
+        file_name,
+        _base_decode(protocol),
+        ONNXExport.ArraySpec(precision, latent_size, :A; name = "encoded_data");
+        output_names = ("decoded_data",),
+    )
+end
+
+function _base_save_categorize(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol)
+    input_size = GenerativeModelProtocols.input_size(protocol)
+    precision = GenerativeModelProtocols._precision(protocol.model)
+    ONNXExport.save(
+        file_name,
+        _base_categorize(protocol),
+        ONNXExport.ArraySpec(precision, input_size, :A; name = "input_data");
+        output_names = ("output",),
+    )
 end
 
 using DocStringExtensions
