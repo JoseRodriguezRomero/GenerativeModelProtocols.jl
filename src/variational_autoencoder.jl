@@ -2,13 +2,20 @@ macro _vae_default_activation_function()
     return swish
 end
 
-function _vae_default_encoder_final_network(num_inputs::Int, latent_dim::Int, 
-    hidden_layers::Int, hidden_layer_size::Int, activation_function::Function)
-    
+function _vae_default_encoder_final_network(
+    num_inputs::Int, 
+    latent_dim::Int, 
+    hidden_layers::Int, 
+    hidden_layer_size::Int, 
+    activation_function::Function,
+    conditioning_variables::Int
+)
+    num_augmented_inputs = num_inputs + conditioning_variables
+
     if hidden_layers == 0
-        return Chain(Dense(num_inputs => 2*latent_dim))
+        return Chain(Dense(num_augmented_inputs => 2*latent_dim))
     else
-        layers = (Dense(num_inputs => hidden_layer_size, activation_function),)
+        layers = (Dense(num_augmented_inputs => hidden_layer_size, activation_function),)
         for _ in 1:(hidden_layers - 1)
             layers = (layers..., Dense(hidden_layer_size => hidden_layer_size, activation_function))
         end
@@ -17,13 +24,19 @@ function _vae_default_encoder_final_network(num_inputs::Int, latent_dim::Int,
     end
 end
 
-function _vae_default_encoder_mid_network(latent_dim::Int,
-    hidden_layers::Int, hidden_layer_size::Int, activation_function::Function)
-    
+function _vae_default_encoder_mid_network(
+    latent_dim::Int,
+    hidden_layers::Int, 
+    hidden_layer_size::Int, 
+    activation_function::Function,
+    conditioning_variables::Int
+)
+    augmented_latent_dim = latent_dim + conditioning_variables
+
     if hidden_layers == 0
-        return Chain(Dense(latent_dim => 2*latent_dim))
+        return Chain(Dense(augmented_latent_dim => 2*latent_dim))
     else
-        layers = (Dense(latent_dim => hidden_layer_size, activation_function),)
+        layers = (Dense(augmented_latent_dim => hidden_layer_size, activation_function),)
         for _ in 1:(hidden_layers - 1)
             layers = (layers..., Dense(hidden_layer_size => hidden_layer_size, activation_function))
         end
@@ -32,31 +45,54 @@ function _vae_default_encoder_mid_network(latent_dim::Int,
     end
 end
 
-function _vae_default_encoder_network(num_inputs::Int, latent_dim::Int, latent_layers::Int, 
-    hidden_layers::Int, hidden_layer_size::Int, activation_function::Function)
+function _vae_default_encoder_network(
+    num_inputs::Int, 
+    latent_dim::Int, 
+    latent_layers::Int, 
+    hidden_layers::Int, 
+    hidden_layer_size::Int, 
+    activation_function::Function,
+    conditioning_variables::Int
+)
     encoders = Vector{Chain}(undef, latent_layers)
-    
     encoders[1] = _vae_default_encoder_final_network(
-        num_inputs, latent_dim, hidden_layers, hidden_layer_size, activation_function
+        num_inputs, 
+        latent_dim, 
+        hidden_layers, 
+        hidden_layer_size, 
+        activation_function,
+        conditioning_variables
     )
 
     if latent_layers > 1
         encoders[2:end] = [
-            _vae_default_encoder_mid_network(latent_dim, hidden_layers - 1, hidden_layer_size, activation_function)
-            for _ in 1:(latent_layers-1)
+            _vae_default_encoder_mid_network(
+                latent_dim, 
+                hidden_layers - 1, 
+                hidden_layer_size, 
+                activation_function,
+                conditioning_variables
+            ) for _ in 1:(latent_layers-1)
         ]
     end
 
     return Tuple(encoders)
 end
 
-function _vae_default_decoder_final_network(num_inputs::Int, latent_dim::Int, 
-    hidden_layers::Int, hidden_layer_size::Int, activation_function::Function)
-    
+function _vae_default_decoder_final_network(
+    num_inputs::Int, 
+    latent_dim::Int, 
+    hidden_layers::Int, 
+    hidden_layer_size::Int, 
+    activation_function::Function,
+    conditioning_variables::Int
+)   
+    augmented_latent_dim = latent_dim + conditioning_variables
+
     if hidden_layers == 0
-        return Chain(Dense(latent_dim => num_inputs))
+        return Chain(Dense(augmented_latent_dim => num_inputs))
     else
-        layers = (Dense(latent_dim => hidden_layer_size, activation_function),)
+        layers = (Dense(augmented_latent_dim => hidden_layer_size, activation_function),)
         for _ in 1:(hidden_layers - 1)
             layers = (layers..., Dense(hidden_layer_size => hidden_layer_size, activation_function))
         end
@@ -65,13 +101,19 @@ function _vae_default_decoder_final_network(num_inputs::Int, latent_dim::Int,
     end
 end
 
-function _vae_default_decoder_mid_network(latent_dim::Int,
-    hidden_layers::Int, hidden_layer_size::Int, activation_function::Function)
-    
+function _vae_default_decoder_mid_network(
+    latent_dim::Int,
+    hidden_layers::Int, 
+    hidden_layer_size::Int, 
+    activation_function::Function,
+    conditioning_variables::Int
+)
+    augmented_latent_dim = latent_dim + conditioning_variables
+
     if hidden_layers == 0
-        return Chain(Dense(latent_dim => 2*latent_dim))
+        return Chain(Dense(augmented_latent_dim => 2*latent_dim))
     else
-        layers = (Dense(latent_dim => hidden_layer_size, activation_function),)
+        layers = (Dense(augmented_latent_dim => hidden_layer_size, activation_function),)
         for _ in 1:(hidden_layers - 1)
             layers = (layers..., Dense(hidden_layer_size => hidden_layer_size, activation_function))
         end
@@ -80,18 +122,33 @@ function _vae_default_decoder_mid_network(latent_dim::Int,
     end
 end
 
-function _vae_default_decoder_network(num_inputs::Int, latent_dim::Int, latent_layers::Int, 
-    hidden_layers::Int, hidden_layer_size::Int, activation_function::Function)
-    
+function _vae_default_decoder_network(
+    num_inputs::Int, 
+    latent_dim::Int, 
+    latent_layers::Int, 
+    hidden_layers::Int, 
+    hidden_layer_size::Int, 
+    activation_function::Function,
+    conditioning_variables::Int
+)
     decoders = Vector{Chain}(undef, latent_layers)
     decoders[1] = _vae_default_decoder_final_network(
-        num_inputs, latent_dim, hidden_layers, hidden_layer_size, activation_function
+        num_inputs, 
+        latent_dim, 
+        hidden_layers, 
+        hidden_layer_size, 
+        activation_function,
+        conditioning_variables
     )
 
     if latent_layers > 1
         decoders[2:end] = [_vae_default_decoder_mid_network(
-            latent_dim, hidden_layers - 1, hidden_layer_size, activation_function)
-            for _ in 1:(latent_layers-1)
+                latent_dim, 
+                hidden_layers - 1, 
+                hidden_layer_size, 
+                activation_function,
+                conditioning_variables
+            ) for _ in 1:(latent_layers-1)
         ]
     end
 
@@ -163,7 +220,7 @@ $TYPEDFIELDS
         decoders::NamedTuple{DecLayerNames, <:Tuple{Vararg{Chain}}},
         _ps::Ref{<:NamedTuple},
         _st::Ref{<:NamedTuple}
-        ) where {EncLayerNames, DecLayerNames}
+        ) where {EncLayerNames, DecLayerNames, ConditiongVariables}
         if !compatible_vae_model(encoders, decoders)
             @error "Incompatible VariationalAutoencoder architecture!"
             throw(MethodError(VariationalAutoencoder, (encoders, decoders)))
@@ -175,15 +232,18 @@ $TYPEDFIELDS
             _st[] = _st_val
         end
 
-        return new{EncLayerNames, DecLayerNames, 3}(encoders, decoders, _ps, _st)
+        return new{EncLayerNames, DecLayerNames, ConditiongVariables}(encoders, decoders, _ps, _st)
     end
 end
 
-VariationalAutoencoder{EncLayerNames, DecLayerNames}(args...; kwargs...) where {EncLayerNames, DecLayerNames} = VariationalAutoencoder(args...; kwargs...)
+VariationalAutoencoder{EN, DN, CV}(args...; kwargs...) where {EN, DN, CV} = 
+    VariationalAutoencoder(args...; conditioning_variables = CV, kwargs...)
 
 """
     GenerativeModelProtocols.VariationalAutoencoder(
-        encoders::Tuple{Vararg{Lux.Chain}}, decoders::Tuple{Vararg{Lux.Chain}})
+        encoders::Tuple{Vararg{Lux.Chain}}, 
+        decoders::Tuple{Vararg{Lux.Chain}}
+    )
 
 Convenience constructor that generates a 
 `GenerativeModelProtocols.VariationalAutoencoder` from plain `Tuple` containers.
@@ -192,10 +252,18 @@ Convenience constructor that generates a
  - `encoders::Tuple{Vararg{Lux.Chain}}`: The encoder networks.
  - `decoders::Tuple{Vararg{Lux.Chain}}`: The decoder networks.
 """
-function VariationalAutoencoder(encoders::Tuple{Vararg{Chain}}, decoders::Tuple{Vararg{Chain}})
+function VariationalAutoencoder(
+    encoders::Tuple{Vararg{Chain}}, 
+    decoders::Tuple{Vararg{Chain}}
+)
+    input_size = _input_size(encoders[1])
+    output_size = _output_size(decoders[1])
+    conditioning_variables = input_size - output_size
+
     return VariationalAutoencoder(;
         encoders = _named_tuples_from_tuple(encoders, "encoder"), 
-        decoders = _named_tuples_from_tuple(decoders, "decoder")
+        decoders = _named_tuples_from_tuple(decoders, "decoder");
+        conditioning_variables = conditioning_variables
     )
 end
 
@@ -236,9 +304,17 @@ decoder network architectures.
  - `hidden_layers::Int`: The number of hidden layers (default is 1).
  - `hidden_layer_size::Int`: The size of each hidden layer (default is 32).
  - `activation_function::Function`: The activation function (default is `@_vae_default_activation_function`).
+ - `conditioning_variables::Int` : Number of conditioning variables (default is 0).
 """
-function VariationalAutoencoder(input_dim::Int, latent_dim::Int = 1, latent_layers::Int = 1;
-    hidden_layers::Int = 5, hidden_layer_size::Int = 32, activation_function::Function = @_vae_default_activation_function)
+function VariationalAutoencoder(
+    input_dim::Int, 
+    latent_dim::Int               = 1, 
+    latent_layers::Int            = 1;
+    hidden_layers::Int            = 5, 
+    hidden_layer_size::Int        = 32, 
+    activation_function::Function = @_vae_default_activation_function,
+    conditioning_variables::Int   = 0,
+)
 
     return VariationalAutoencoder(
         _vae_default_encoder_network(input_dim, latent_dim, latent_layers, hidden_layers, hidden_layer_size, activation_function),
