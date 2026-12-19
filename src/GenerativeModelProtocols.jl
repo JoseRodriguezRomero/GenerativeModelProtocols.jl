@@ -13,8 +13,20 @@ using DocStringExtensions
 
 using Compat: @compat
 
-export GenerativeModelProtocol, AbstractGenerativeModel, train!, categorize, encode, decode, input_size, latent_size
+export 
+    # types
+    GenerativeModelProtocol, 
+    AbstractGenerativeModel, 
+    AbstractContextEncoder,
+    # methods
+    train!, 
+    categorize, 
+    encode, 
+    decode, 
+    input_size, 
+    latent_size
 
+abstract type AbstractContextEncoder end
 abstract type AbstractGenerativeModel end
 abstract type AbstractCategoricalGenerativeModel <: AbstractGenerativeModel end
 
@@ -49,9 +61,11 @@ generative model is done in the CPU, however, this can be changed by setting
 # Structure Fields
 $TYPEDFIELDS
 """
-struct GenerativeModelProtocol{M<:AbstractGenerativeModel, F<:AbstractFloat}
+struct GenerativeModelProtocol{M<:AbstractGenerativeModel, C<:AbstractContextEncoder, F<:AbstractFloat}
     """Generative model architecture to be used."""
     model::M
+    """Context encoder to use for input conditioning variables."""
+    context_encoder::C
     """Vector containing all the data, scaled and shifted to have zero mean and unit variance, that is to be used for training."""
     training_data::Matrix{F}
     """Mean of the raw (unshifted and unscaled) training data."""
@@ -63,27 +77,29 @@ struct GenerativeModelProtocol{M<:AbstractGenerativeModel, F<:AbstractFloat}
 
     function GenerativeModelProtocol(
     model::M,
+    context_encoder::C,
     training_data::Matrix{F},
     mean_training_data::Tuple{Vararg{F}},
     var_training_data::Tuple{Vararg{F}},
     normalize_data::Union{Bool,Tuple{Vararg{Bool}}},
-    ) where {M<:AbstractGenerativeModel, F<:AbstractFloat}
+    ) where {M<:AbstractGenerativeModel, C<:AbstractContextEncoder, F<:AbstractFloat}
 
-        feature_count = isempty(training_data) ? length(mean_training_data) : size(training_data, 1)
+        feature_count = isempty(training_data) ? length(mean_training_data) : (size(training_data, 1) - _input_size(context_encoder))
         normalize_mask = normalize_data isa Bool ? ntuple(_ -> normalize_data, feature_count) : normalize_data
 
-        return new{M,F}(model, training_data, mean_training_data, var_training_data, normalize_mask)
+        return new{M,C,F}(model, context_encoder, training_data, mean_training_data, var_training_data, normalize_mask)
     end
 end
 
 function GenerativeModelProtocol(;
     model::M,
+    context_encoder::C,
     training_data::Matrix{F}                        = zeros(Float32, _input_size(model), 0),
     mean_training_data::Tuple{Vararg{F}}            = ntuple(_ -> zero(Float32), _input_size(model)),
     var_training_data::Tuple{Vararg{F}}             = ntuple(_ -> one(Float32), _input_size(model)),
     normalize_data::Union{Bool,Tuple{Vararg{Bool}}} = ntuple(_ -> true, _input_size(model))
-) where {M<:AbstractGenerativeModel, F<:AbstractFloat}
-    return GenerativeModelProtocol(model, training_data, mean_training_data, var_training_data, normalize_data)
+) where {M<:AbstractGenerativeModel, C<:AbstractContextEncoder, F<:AbstractFloat}
+    return GenerativeModelProtocol(model, context_encoder, training_data, mean_training_data, var_training_data, normalize_data)
 end
 
 """
@@ -110,7 +126,8 @@ training parameters, optimiser and compute device.
 function GenerativeModelProtocol(model::M, training_data::Matrix{<:AbstractFloat} = zeros(Float32, 0, 0);
     normalize_data::Union{Bool,Tuple{Vararg{Bool}},DataNormalization} = hybrid_normalization,
     hybrid_normalization_threshold::AbstractFloat = 1.0E-6,
-    kwargs...) where {M<:AbstractGenerativeModel}
+    context_encoder::C = ContextEncoders.Identity(size(training_data,1) - _conditioned_variables(model)),
+    kwargs...) where {M<:AbstractGenerativeModel,C<:AbstractContextEncoder}
 
     copy_training_data = deepcopy(training_data)
 
@@ -148,6 +165,7 @@ function GenerativeModelProtocol(model::M, training_data::Matrix{<:AbstractFloat
         var_training_data  = Tuple(var_training_data),
         model              = model,
         normalize_data     = normalize_mask,
+        context_encoder    = context_encoder,
         kwargs...
     )
 end
@@ -748,8 +766,10 @@ include("gaussian_mixture_model.jl")
 include("variational_autoencoder.jl")
 include("generative_adversarial_network.jl")
 
-include("context_encoders/context_encoders.jl")
-
+# Exporting
 include("onnx_model.jl")
+
+# Context/Conditioning variables encoders
+include("context_encoders/context_encoders.jl")
 
 end

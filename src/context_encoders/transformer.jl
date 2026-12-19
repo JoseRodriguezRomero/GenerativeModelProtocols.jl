@@ -1,6 +1,3 @@
-using Lux
-using Random
-
 function compatible_transformer(d_model::Int, n_heads::Int, seq_len::Int, output_dim::Int)
     return d_model > 0 && n_heads > 0 && seq_len > 0 && output_dim > 0 && (d_model % n_heads == 0)
 end
@@ -37,55 +34,86 @@ function build_transformer_model(
     )
 end
 
-@kwdef struct Transformer{M <: Lux.AbstractLuxLayer} <: AbstractContextEncoder
-    input_dim::Int
-    output_dim::Int
-    d_model::Int = 32
-    n_heads::Int = 4
-    d_ff::Int = 64
-    seq_len::Int = 8
-    _model::M = build_transformer_model(input_dim, d_model, n_heads, d_ff, seq_len, output_dim)
-    _ps::Ref{Any} = Ref{Any}(NamedTuple())
-    _st::Ref{Any} = Ref{Any}(NamedTuple())
+struct Transformer{M <: Lux.AbstractLuxLayer} <: AbstractContextEncoder
+    seq_len::Int
+    model::M
+    _ps::Ref{Any}
+    _st::Ref{Any}
 
     function Transformer(
-        input_dim::Int,
-        output_dim::Int,
-        d_model::Int,
-        n_heads::Int,
-        d_ff::Int,
         seq_len::Int,
         model::M,
         _ps::Ref{Any},
         _st::Ref{Any}
     ) where {M <: Lux.AbstractLuxLayer}
         
-        if !compatible_transformer(d_model, n_heads, seq_len, output_dim)
-            @error "Incompatible Transformer architecture!"
-            throw(ArgumentError("Invalid Transformer dimensions"))
-        end
-
         if isempty(_ps[]) || isempty(_st[])
             ps_val, st_val = Lux.setup(Random.default_rng(), model)
             _ps[] = ps_val
             _st[] = st_val
         end
 
-        return new{M}(input_dim, output_dim, d_model, n_heads, d_ff, seq_len, model, _ps, _st)
+        return new{M}(seq_len, model, _ps, _st)
     end
 end
 
-Transformer(input_dim::Int, output_dim::Int = input_dim; kwargs...) = Transformer(; input_dim = input_dim, output_dim = output_dim, kwargs...)
+Transformer(seq_len::Int, model::M) where {M <: Lux.AbstractLuxLayer} =
+    Transformer(seq_len, model, Ref{Any}(NamedTuple()), Ref{Any}(NamedTuple()))
 
-function _eval(cond_model::Transformer, x::Vector{<:AbstractFloat})::Vector
-    if length(x) != cond_model.input_dim
-        throw(DimensionMismatch("Expected input vector `x` of length $(cond_model.input_dim), got $(length(x))"))
+@compat public Transformer
+
+function Transformer(input_dim::Int, output_dim::Int; 
+    d_model::Int = 32, 
+    n_heads::Int = 4, 
+    d_ff::Int = 64, 
+    seq_len::Int = 8
+)
+    if !compatible_transformer(d_model, n_heads, seq_len, output_dim)
+        @error "Incompatible Transformer architecture!"
+        throw(ArgumentError("Invalid Transformer dimensions"))
     end
 
-    model_input = repeat(reshape(x, :, 1, 1), 1, cond_model.seq_len, 1)
+    model = Chain(
+        Dense(input_dim => d_model),
+        SkipConnection(
+            Chain(
+                x -> (x, x, x),
+                MultiHeadAttention(d_model; nheads = n_heads),
+                first
+            ),
+            +
+        ),
+        LayerNorm((d_model, 1)),
+        SkipConnection(
+            Chain(
+                Dense(d_model => d_ff, gelu),
+                Dense(d_ff => d_model)
+            ),
+            +
+        ),
+        LayerNorm((d_model, 1)),
+        FlattenLayer(),
+        Dense(d_model * seq_len => output_dim)
+    )
 
-    st_test = Lux.testmode(cond_model._st[])
-    out_matrix, _ = Lux.apply(cond_model.model, model_input, cond_model._ps[], st_test)
+    return Transformer(seq_len, model)
+end
 
-    return vec(out_matrix)
+_input_size(context_model::Transformer) = context_model.model.layers[1].in_dims
+_output_size(context_model::Transformer) = context_model.model.layers[end].out_dims
+
+function _eval(context_model::Transformer, y::AbstractMatrix)::AbstractMatrix
+    input_dim = _input_size(context_model)
+
+    if size(y, 1) != input_dim
+        throw(DimensionMismatch("Expected input matrix with $(input_dim) rows, got $(size(y, 1))"))
+    end
+
+    batch_size = size(y, 2)
+    model_input = repeat(reshape(y, input_dim, 1, batch_size), 1, context_model.seq_len, 1)
+
+    st_test = Lux.testmode(context_model._st[])
+    out_matrix, _ = Lux.apply(context_model.model, model_input, context_model._ps[], st_test)
+
+    return dropdims(out_matrix; dims=2)
 end
