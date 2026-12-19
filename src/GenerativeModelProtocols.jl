@@ -448,28 +448,31 @@ function (protocol::GenerativeModelProtocol)(category_index::Int, n_samples::Int
     return _unscale_and_unshift(protocol, _sample(protocol.model, category_index, n_samples))
 end
 
-function _categorize(protocol::GenerativeModelProtocol, x::AbstractVector)::AbstractVector
-    return _categorize(protocol.model, _shift_and_scale(protocol, x))
-end
-
-"""
-    categorize(protocol::GenerativeModelProtocol, x::Vector) -> Vector
-
-Compute the posterior probability distribution over the mixture components for a
-given input AbstractVector `x`. Returns a vector where the k-th element represents the
-conditional probability that the input stems from the k-th categorical cluster
-of the model.
-
-# Arguments
- - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
- - `x::Vector`: The input vector for which to compute the posterior probability distribution.
-"""
-function categorize(protocol::GenerativeModelProtocol, x::Vector)::Vector
-    return _categorize(protocol, x)
+function _categorize(protocol::GenerativeModelProtocol, y::AbstractMatrix, x::AbstractMatrix)::AbstractMatrix
+    return _categorize(protocol.model, protocol.context_encoder(y), _shift_and_scale(protocol, x))
 end
 
 function _categorize(protocol::GenerativeModelProtocol, x::AbstractMatrix)::AbstractMatrix
-    return _categorize(protocol.model, _shift_and_scale(protocol, x))
+    y = zeros(eltype(x), 0, size(x,2))
+    return _categorize(protocol.model, y, _shift_and_scale(protocol, x))
+end
+
+"""
+    categorize(protocol::GenerativeModelProtocol, y::Matrix, x::Matrix) -> Matrix
+
+Batch compute the posterior probability distributions over the mixture
+components for multiple input vectors. Each sample in the input AbstractMatrix `x` is
+mapped to a normalized categorical probability vector where the k-th element
+represents the conditional probability that the sample stems from the k-th
+cluster.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
+ - `y::Matrix`: The input conditioning variables. 
+ - `x::Matrix`: The input for which to compute the posterior probability distributions.
+"""
+function categorize(protocol::GenerativeModelProtocol, y::Matrix, x::Matrix)::Matrix
+    return _categorize(protocol, y, x)
 end
 
 """
@@ -483,36 +486,53 @@ cluster.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
- - `x::Matrix`: The input AbstractMatrix for which to compute the posterior probability distributions.
+ - `x::Matrix`: The input for which to compute the posterior probability distributions.
 """
 function categorize(protocol::GenerativeModelProtocol, x::Matrix)::Matrix
     return _categorize(protocol, x)
 end
 
+"""
+    categorize(protocol::GenerativeModelProtocol, y::Vector, x::Vector) -> Vector
+
+Batch compute the posterior probability distributions over the mixture
+components for multiple input vectors. Each sample in the input AbstractMatrix `x` is
+mapped to a normalized categorical probability vector where the k-th element
+represents the conditional probability that the sample stems from the k-th
+cluster.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
+ - `y::Vector`: The input conditioning variables. 
+ - `x::Vector`: The input for which to compute the posterior probability distributions.
+"""
+function categorize(protocol::GenerativeModelProtocol, y::Vector, x::Vector)::Vector
+    return _categorize(protocol, reshape(y,:,1), reshape(x,:,1))
+end
+
+"""
+    categorize(protocol::GenerativeModelProtocol, x::Vector) -> Vector
+
+Compute the posterior probability distribution over the mixture components for a
+given input AbstractVector `x`. Returns a vector where the k-th element represents the
+conditional probability that the input stems from the k-th categorical cluster
+of the model.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
+ - `x::Vector`: The input for which to compute the posterior probability distribution.
+"""
+function categorize(protocol::GenerativeModelProtocol, x::Vector)::Vector
+    return _categorize(protocol, reshape(x,:,1))
+end
+
 function _encode(protocol::GenerativeModelProtocol, y::AbstractMatrix, x::AbstractMatrix; kwargs...)::AbstractMatrix
-    return _encode(protocol.model, y, _shift_and_scale(protocol, x); kwargs...)
+    return _encode(protocol.model, protocol.context_encoder(y), _shift_and_scale(protocol, x); kwargs...)
 end
 
 function _encode(protocol::GenerativeModelProtocol, x::AbstractMatrix; kwargs...)::AbstractMatrix
     y = zeros(eltype(x), 0, size(x,2))
     return _encode(protocol, y, x; kwargs...)
-end
-
-"""
-    encode(protocol::GenerativeModelProtocol, x::Matrix; kwargs...) -> Matrix
-
-Encodes the data space variable `x` into a latent space variable.
-
-# Arguments
- - `protocol::GenerativeModelProtocol`: The generative model protocol to use for encoding.
- - `x::Matrix`: The input AbstractMatrix to encode.
-
-# Keyword Arguments (NormalizingFlow)
- - `ode_solver`: The ODE solver to use for the normalizing flow.
- - `t_final::AbstractFloat`: The final time for the ODE solver.
-"""
-function encode(protocol::GenerativeModelProtocol, x::Matrix; kwargs...)::Matrix
-    return _encode(protocol, x; kwargs...)
 end
 
 """
@@ -531,6 +551,23 @@ Encodes the data space variable `x` into a latent space variable.
 """
 function encode(protocol::GenerativeModelProtocol, y::Matrix, x::Matrix; kwargs...)::Matrix
     return _encode(protocol, y, x; kwargs...)
+end
+
+"""
+    encode(protocol::GenerativeModelProtocol, x::Matrix; kwargs...) -> Matrix
+
+Encodes the data space variable `x` into a latent space variable.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use for encoding.
+ - `x::Matrix`: The input AbstractMatrix to encode.
+
+# Keyword Arguments (NormalizingFlow)
+ - `ode_solver`: The ODE solver to use for the normalizing flow.
+ - `t_final::AbstractFloat`: The final time for the ODE solver.
+"""
+function encode(protocol::GenerativeModelProtocol, x::Matrix; kwargs...)::Matrix
+    return _encode(protocol, x; kwargs...)
 end
 
 """
@@ -571,7 +608,7 @@ end
 function _decode(protocol::GenerativeModelProtocol, y::AbstractMatrix, z::AbstractMatrix; kwargs...)::AbstractMatrix
     fp_y = _precision(protocol).(y)
     fp_z = _precision(protocol).(z)
-    return _unscale_and_unshift(protocol, _decode(protocol.model, fp_y, fp_z; kwargs...))
+    return _unscale_and_unshift(protocol, _decode(protocol.model, protocol.context_encoder(fp_y), fp_z; kwargs...))
 end
 
 function _decode(protocol::GenerativeModelProtocol, z::AbstractMatrix; kwargs...)::AbstractMatrix
