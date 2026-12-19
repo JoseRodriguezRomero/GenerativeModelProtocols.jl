@@ -800,27 +800,8 @@ function Base.display(protocol::GenerativeModelProtocol)
     println("model              = $(Base.typename(typeof(protocol.model)).wrapper)")
 end
 
-# Auxiliary scripts
-include("auxiliary/lux.jl")
-include("auxiliary/activation_functions.jl")
-include("auxiliary/input_output_sizes.jl")
-include("auxiliary/printing.jl")
-include("auxiliary/load_data.jl")
-include("auxiliary/optimisation.jl")
-include("auxiliary/named_tuples.jl")
-include("auxiliary/tabular_denoiser.jl")
-
-# Generative models
-include("diffusion_model.jl")
-include("normalizing_flow.jl")
-include("gaussian_mixture_model.jl")
-include("variational_autoencoder.jl")
-include("generative_adversarial_network.jl")
-
-# Exporting
-include("onnx_model.jl")
-
-# Context/Conditioning variables encoders
+include("auxiliary/auxiliary.jl")
 include("context_encoders/context_encoders.jl")
+include("generative_models/generative_models.jl")
 
 end
