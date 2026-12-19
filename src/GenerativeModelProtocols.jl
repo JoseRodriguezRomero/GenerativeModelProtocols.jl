@@ -123,10 +123,10 @@ training parameters, optimiser and compute device.
  - `hybrid_normalization_threshold::AbstractFloat`: Threshold value used for hybrid mode training data normalization (default is `1.0E-6`).
  - `kwargs...`: Additional keyword arguments for the generative model protocol.
 """
-function GenerativeModelProtocol(model::M, training_data::Matrix{<:AbstractFloat} = zeros(Float32, 0, 0);
+function GenerativeModelProtocol(model::M, training_data::Matrix{<:AbstractFloat} = zeros(Float32, _input_size(model), 0);
     normalize_data::Union{Bool,Tuple{Vararg{Bool}},DataNormalization} = hybrid_normalization,
     hybrid_normalization_threshold::AbstractFloat = 1.0E-6,
-    context_encoder::C = ContextEncoders.Identity(size(training_data,1) - _conditioned_variables(model)),
+    context_encoder::C = Identity(size(training_data,1) - _conditioned_variables(model)),
     kwargs...) where {M<:AbstractGenerativeModel,C<:AbstractContextEncoder}
 
     copy_training_data = deepcopy(training_data)
@@ -431,21 +431,35 @@ function _unscale_and_unshift(protocol::GenerativeModelProtocol, x::AbstractVect
     return _unscale_and_unshift(protocol, reshape(x, :, 1))[:]
 end
 
-function _sample(protocol::GenerativeModelProtocol, n_samples::Number; kwargs...)
+function _sample(protocol::GenerativeModelProtocol, y::AbstractMatrix, n_samples::Number; kwargs...)
     sample_count = n_samples isa Integer ? Int(n_samples) : n_samples
-    return _unscale_and_unshift(protocol, _sample(protocol.model, sample_count; kwargs...))
+
+    if size(y,2) != n_samples
+        throw(DimensionMismatch("The number of columns of y does not match n_samples."))
+    end
+
+    return _unscale_and_unshift(protocol, _sample(protocol.model, protocol.context_encoder(y), sample_count; kwargs...))
+end
+
+function _sample(protocol::GenerativeModelProtocol, n_samples::Number; kwargs...)
+    y = zeros(_precision(protocol), 0, n_samples)
+    _sample(protocol, y, n_samples; kwargs...)
+end
+
+function (protocol::GenerativeModelProtocol)(y::Matrix, n_samples::Int; kwargs...)
+    return _sample(protocol, y, n_samples; kwargs...)
 end
 
 function (protocol::GenerativeModelProtocol)(n_samples::Int; kwargs...)
     return _sample(protocol, n_samples; kwargs...)
 end
 
-function (protocol::GenerativeModelProtocol)(; kwargs...)
-    return _unscale_and_unshift(protocol, _sample(protocol.model; kwargs...))
+function (protocol::GenerativeModelProtocol)(y::Vector; kwargs...)
+    return _sample(protocol, reshape(y,:,1), 1; kwargs...)
 end
 
-function (protocol::GenerativeModelProtocol)(category_index::Int, n_samples::Int)
-    return _unscale_and_unshift(protocol, _sample(protocol.model, category_index, n_samples))
+function (protocol::GenerativeModelProtocol)(; kwargs...)
+    return _sample(protocol, 1; kwargs...)
 end
 
 function _categorize(protocol::GenerativeModelProtocol, y::AbstractMatrix, x::AbstractMatrix)::AbstractMatrix
