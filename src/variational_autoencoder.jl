@@ -352,6 +352,14 @@ function _latent_size(model::VariationalAutoencoder)::Int
     return _input_size(model.decoders[end])
 end 
 
+function _conditioning_variables(model::VariationalAutoencoder)::Int
+    return _input_size(model.encoders[1]) - _output_size(model.decoders[1])
+end
+
+function _conditioned_variables(model::VariationalAutoencoder)::Int
+    return _output_size(model.decoders[1])
+end
+
 function load_variational_autoencoder_parameters end
 
 macro load_variational_autoencoder_parameters(saved_model, main_group_name, generative_model_group_name)

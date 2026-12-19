@@ -579,6 +579,30 @@ function latent_size(protocol::GenerativeModelProtocol)::Int
     return _latent_size(protocol.model)
 end
 
+"""
+    conditioning_variables(protocol::GenerativeModelProtocol) -> Int
+
+Returns the number of conditioning input variables of the model.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use.
+"""
+function conditioning_variables(protocol::GenerativeModelProtocol)::Int
+    return _conditioning_variables(protocol.model)
+end
+
+"""
+    conditioned_variables(protocol::GenerativeModelProtocol) -> Int
+
+Returns the number of conditioned modeled variables of the model.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use.
+"""
+function conditioned_variables(protocol::GenerativeModelProtocol)::Int
+    return _conditioned_variables(protocol.model)
+end
+
 function _save_metadata end
 
 macro _save_metadata(file, main_group_name, metadata_group_name, metadata)
