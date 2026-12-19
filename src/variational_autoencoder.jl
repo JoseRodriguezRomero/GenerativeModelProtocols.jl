@@ -317,8 +317,24 @@ function VariationalAutoencoder(
 )
 
     return VariationalAutoencoder(
-        _vae_default_encoder_network(input_dim, latent_dim, latent_layers, hidden_layers, hidden_layer_size, activation_function),
-        _vae_default_decoder_network(input_dim, latent_dim, latent_layers, hidden_layers, hidden_layer_size, activation_function)
+        _vae_default_encoder_network(
+            input_dim, 
+            latent_dim, 
+            latent_layers, 
+            hidden_layers, 
+            hidden_layer_size, 
+            activation_function,
+            conditioning_variables
+        ),
+        _vae_default_decoder_network(
+            input_dim, 
+            latent_dim, 
+            latent_layers, 
+            hidden_layers, 
+            hidden_layer_size, 
+            activation_function,
+            conditioning_variables
+        )
     )
 end
 
