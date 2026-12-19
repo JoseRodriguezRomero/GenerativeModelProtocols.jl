@@ -648,6 +648,8 @@ include("gaussian_mixture_model.jl")
 include("variational_autoencoder.jl")
 include("generative_adversarial_network.jl")
 
+include("context_encoders/context_encoders.jl")
+
 include("onnx_model.jl")
 
 end

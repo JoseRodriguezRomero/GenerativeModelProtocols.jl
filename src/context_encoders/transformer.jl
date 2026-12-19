@@ -50,11 +50,11 @@ end
 
     function Transformer(
         input_dim::Int,
+        output_dim::Int,
         d_model::Int,
         n_heads::Int,
         d_ff::Int,
         seq_len::Int,
-        output_dim::Int,
         model::M,
         _ps::Ref{Any},
         _st::Ref{Any}
@@ -71,9 +71,11 @@ end
             _st[] = st_val
         end
 
-        return new{M}(input_dim, d_model, n_heads, d_ff, seq_len, output_dim, model, _ps, _st)
+        return new{M}(input_dim, output_dim, d_model, n_heads, d_ff, seq_len, model, _ps, _st)
     end
 end
+
+Transformer(input_dim::Int, output_dim::Int = input_dim; kwargs...) = Transformer(; input_dim = input_dim, output_dim = output_dim, kwargs...)
 
 function _eval(cond_model::Transformer, x::Vector{<:AbstractFloat})::Vector
     if length(x) != cond_model.input_dim

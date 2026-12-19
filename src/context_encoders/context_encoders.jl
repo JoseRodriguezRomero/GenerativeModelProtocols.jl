@@ -1,4 +1,4 @@
-module ConditionalModels
+module ContextEncoders
 
 abstract type AbstractContextEncoder end
 

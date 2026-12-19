@@ -148,7 +148,7 @@ generative model.
 # Structure Fields
 $TYPEDFIELDS
 """
-@kwdef struct VariationalAutoencoder{EncLayerNames, DecLayerNames} <: AbstractGenerativeModel
+@kwdef struct VariationalAutoencoder{EncLayerNames, DecLayerNames, ConditiongVariables} <: AbstractGenerativeModel
     """Encoder chain of the VAE, responsible for encoding time-series data into a latent representation."""
     encoders::NamedTuple{EncLayerNames, <:Tuple{Vararg{Chain}}}
     """Decoder chain of the VAE, responsible for generating time-series data from the latent representation."""
@@ -175,7 +175,7 @@ $TYPEDFIELDS
             _st[] = _st_val
         end
 
-        return new{EncLayerNames,DecLayerNames}(encoders, decoders, _ps, _st)
+        return new{EncLayerNames, DecLayerNames, 3}(encoders, decoders, _ps, _st)
     end
 end
 
