@@ -396,14 +396,13 @@ function _sample_vae_latent_variables(x, latent_dim::Int, num_latent_layers::Int
     return ϵ, rng
 end
 
-@inline function _make_vae_latent_variables_layers(::Val{I}, ::Val{N}, encoders, x, z, ϵ, p, s, latent_dim, T) where {I, N}
-
+@inline function _make_vae_latent_variables_layers(::Val{I}, ::Val{N}, encoders, y, x, z, ϵ, p, s, latent_dim, T) where {I, N}
     if I <= N
         encoder_names = keys(encoders)
         encoder_name = encoder_names[I]
         input = I == 1 ? x : z[I - 1]
         enc_out, _ = encoders[encoder_name](
-            input, p.encoders[encoder_name], s.encoders[encoder_name]
+            vcat(input, y), p.encoders[encoder_name], s.encoders[encoder_name]
         )
         μ = enc_out[1:latent_dim, :]
         logσ² = _logvar_vae_limits(enc_out[(latent_dim + 1):end, :])
@@ -411,7 +410,7 @@ end
         zᵢ = μ .+ σ .* ϵ[I]
 
         return _make_vae_latent_variables_layers(
-            Val(I + 1), Val(N), encoders, x, (z..., zᵢ), ϵ, p, s, latent_dim, T
+            Val(I + 1), Val(N), encoders, y, x, (z..., zᵢ), ϵ, p, s, latent_dim, T
         )
     end
 
@@ -419,10 +418,10 @@ end
 end
 
 function _make_vae_latent_variables(encoders, latent_dim::Int, num_latent_layers::Int)
-    return function (x, ϵ, p, s)
+    return function (y, x, ϵ, p, s)
         T = eltype(x)
         return _make_vae_latent_variables_layers(
-            Val(1), Val(num_latent_layers), encoders, x, (), ϵ, p, s, latent_dim, T
+            Val(1), Val(num_latent_layers), encoders, y, x, (), ϵ, p, s, latent_dim, T
         )
     end
 end
@@ -642,19 +641,19 @@ function _precision(model::VariationalAutoencoder)
     return eltype(model._ps[].encoders.encoder_1.layer_1.weight)
 end
 
-function _vae_encode_scan_step(z, packed, encoder, parameters, state, latent_size, T, rng)
-    enc_out, _ = _apply_chain_packed(encoder, parameters, state, z, packed)
+function _vae_encode_scan_step(yz, packed, encoder, parameters, state, latent_size, T, rng)
+    enc_out, _ = _apply_chain_packed(encoder, parameters, state, yz, packed)
     mu = enc_out[1:latent_size, :]
     logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoder), :])
     return first(sample_latent(mu, exp.(logσ² .* T(0.5)), rng))
 end
 
-function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
+function _vae_encode(encoders, ps, st, y, x, rng = Random.default_rng())
     num_latent_layers = length(encoders)
     latent_size = round(Int, _output_size(encoders[end]) / 2)
     T = eltype(x)
 
-    enc_out, st_new = _apply_chain(encoders[1], ps.encoders[1], st.encoders[1], x)
+    enc_out, st_new = _apply_chain(encoders[1], ps.encoders[1], st.encoders[1], vcat(y,x))
     st_encoders_list = Any[st.encoders...]
     st_encoders_list[1] = st_new
     
@@ -667,7 +666,7 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
         scan_input = hcat((_flatten_parameters(ps.encoders[i]) for i in 2:num_latent_layers)...)
         z = _scan(
             (z, p) -> _vae_encode_scan_step(
-                z,
+                vcat(y,z),
                 p,
                 encoders[end],
                 ps.encoders[end],
@@ -682,7 +681,7 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
         )
     else
         for i in 2:num_latent_layers
-            enc_out, _ = _apply_chain(encoders[i], ps.encoders[i], st.encoders[i], z)
+            enc_out, _ = _apply_chain(encoders[i], ps.encoders[i], st.encoders[i], vcat(y,z))
             μ = enc_out[1:latent_size, :]
             logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoders[i]), :])
             z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
@@ -692,22 +691,22 @@ function _vae_encode(encoders, ps, st, x, rng = Random.default_rng())
     return z, rng
 end
 
-function _encode(model::VariationalAutoencoder, x::AbstractMatrix)
-    return first(_vae_encode(model.encoders, model._ps[], model._st[], x))
+function _encode(model::VariationalAutoencoder, y::AbstractMatrix, x::AbstractMatrix)
+    return first(_vae_encode(model.encoders, model._ps[], model._st[], y, x))
 end
 
-function _encode(model::VariationalAutoencoder, x::AbstractVector)
-    return _encode(model, reshape(x, :, 1))[:]
+function _encode(model::VariationalAutoencoder, y::AbstractVector, x::AbstractVector)
+    return _encode(model, reshape(y, :, 1), reshape(x, :, 1))[:]
 end
 
-function _vae_decode_scan_step(z, packed, decoder, parameters, state, latent_size, T, rng)
-    dec_out, _ = _apply_chain_packed(decoder, parameters, state, z, packed)
+function _vae_decode_scan_step(yz, packed, decoder, parameters, state, latent_size, T, rng)
+    dec_out, _ = _apply_chain_packed(decoder, parameters, state, yz, packed)
     mu = dec_out[1:latent_size, :]
     logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoder), :])
     return first(sample_latent(mu, exp.(logσ² .* T(0.5)), rng))
 end
 
-function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
+function _vae_decode(decoders, ps, st, y, z, rng = Random.default_rng())
     num_latent_layers = length(decoders)
     latent_size =  _input_size(decoders[end])
     T = eltype(z)
@@ -717,7 +716,7 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
         scan_input = hcat((_flatten_parameters(ps.decoders[i]) for i in num_latent_layers:-1:2)...)
         z = _scan(
             (z, p) -> _vae_decode_scan_step(
-                z,
+                vcat(y,z),
                 p,
                 decoders[end],
                 ps.decoders[end],
@@ -733,7 +732,7 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
     else
         for i in 1:(num_latent_layers - 1)
             layer_idx = num_latent_layers - i + 1
-            dec_out, _ = _apply_chain(decoders[layer_idx], ps.decoders[layer_idx], st.decoders[layer_idx], z)
+            dec_out, _ = _apply_chain(decoders[layer_idx], ps.decoders[layer_idx], st.decoders[layer_idx], vcat(y,z))
             μ = dec_out[1:latent_size, :]
             logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoders[layer_idx]), :])
             z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
@@ -745,19 +744,19 @@ function _vae_decode(decoders, ps, st, z, rng = Random.default_rng())
     return out, rng
 end
 
-function _decode(model::VariationalAutoencoder, z::AbstractMatrix)
-    return first(_vae_decode(model.decoders, model._ps[], model._st[], z))
+function _decode(model::VariationalAutoencoder, y::AbstractMatrix, z::AbstractMatrix)
+    return first(_vae_decode(model.decoders, model._ps[], model._st[], y, z))
 end
 
-function _decode(model::VariationalAutoencoder, z::AbstractVector)
-    return _decode(model, reshape(z,:,1))[:]
+function _decode(model::VariationalAutoencoder, y::AbstractVector, z::AbstractVector)
+    return _decode(model, reshape(y,:,1), reshape(z,:,1))[:]
 end
 
-function _sample(model::VariationalAutoencoder, n_samples::Number)
+function _sample(model::VariationalAutoencoder, y::AbstractMatrix, n_samples::Number)
     z = randn_like([_precision(model).(1.0)], (_latent_size(model), n_samples))
-    return _decode(model, z)
+    return _decode(model, y, z)
 end
 
-function _sample(model::VariationalAutoencoder)
-    return _sample(model, 1)[:]
+function _sample(model::VariationalAutoencoder, y::AbstractVector)
+    return _sample(model, reshape(y,:,1), 1)[:]
 end

@@ -444,7 +444,7 @@ of the model.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
- - `x::AbstractVector`: The input vector for which to compute the posterior probability distribution.
+ - `x::Vector`: The input vector for which to compute the posterior probability distribution.
 """
 function categorize(protocol::GenerativeModelProtocol, x::Vector)::Vector
     return _categorize(protocol, x)
@@ -465,14 +465,19 @@ cluster.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for categorization.
- - `x::AbstractMatrix`: The input AbstractMatrix for which to compute the posterior probability distributions.
+ - `x::Matrix`: The input AbstractMatrix for which to compute the posterior probability distributions.
 """
 function categorize(protocol::GenerativeModelProtocol, x::Matrix)::Matrix
     return _categorize(protocol, x)
 end
 
+function _encode(protocol::GenerativeModelProtocol, y::AbstractMatrix, x::AbstractMatrix; kwargs...)::AbstractMatrix
+    return _encode(protocol.model, y, _shift_and_scale(protocol, x); kwargs...)
+end
+
 function _encode(protocol::GenerativeModelProtocol, x::AbstractMatrix; kwargs...)::AbstractMatrix
-    return _encode(protocol.model, _shift_and_scale(protocol, x); kwargs...)
+    y = zeros(eltype(x), 0, size(x,2))
+    return _encode(protocol, y, x; kwargs...)
 end
 
 """
@@ -482,7 +487,7 @@ Encodes the data space variable `x` into a latent space variable.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for encoding.
- - `x::AbstractMatrix`: The input AbstractMatrix to encode.
+ - `x::Matrix`: The input AbstractMatrix to encode.
 
 # Keyword Arguments (NormalizingFlow)
  - `ode_solver`: The ODE solver to use for the normalizing flow.
@@ -492,8 +497,40 @@ function encode(protocol::GenerativeModelProtocol, x::Matrix; kwargs...)::Matrix
     return _encode(protocol, x; kwargs...)
 end
 
-function _encode(protocol::GenerativeModelProtocol, x::AbstractVector; kwargs...)::AbstractVector
-    return _encode(protocol.model, _shift_and_scale(protocol, x); kwargs...)
+"""
+    encode(protocol::GenerativeModelProtocol, y::Matrix, x::Matrix; kwargs...) -> Matrix
+
+Encodes the data space variable `x` into a latent space variable.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use for encoding.
+ - `y::Matrix`: The input conditioning variables. 
+ - `x::Matrix`: The input to encode.
+
+# Keyword Arguments (NormalizingFlow)
+ - `ode_solver`: The ODE solver to use for the normalizing flow.
+ - `t_final::AbstractFloat`: The final time for the ODE solver.
+"""
+function encode(protocol::GenerativeModelProtocol, y::Matrix, x::Matrix; kwargs...)::Matrix
+    return _encode(protocol, y, x; kwargs...)
+end
+
+"""
+    encode(protocol::GenerativeModelProtocol, y::Vector, x::Vector; kwargs...) -> Vector
+
+Encodes the data space variable `x` into a latent space variable.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use for encoding.
+ - `y::Vector`: The input conditioning variables. 
+ - `x::Vector`: The input vector to encode.
+
+# Keyword Arguments (NormalizingFlow)
+ - `ode_solver`: The ODE solver to use for the normalizing flow.
+ - `t_final::AbstractFloat`: The final time for the ODE solver.
+"""
+function encode(protocol::GenerativeModelProtocol, y::Vector, x::Vector; kwargs...)::Vector
+    return _encode(protocol, reshape(y,:,1), reshape(x,:,1); kwargs...)
 end
 
 """
@@ -503,18 +540,25 @@ Encodes the data space variable `x` into a latent space variable.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for encoding.
- - `x::AbstractVector`: The input vector to encode.
+ - `x::Vector`: The input vector to encode.
 
 # Keyword Arguments (NormalizingFlow)
  - `ode_solver`: The ODE solver to use for the normalizing flow.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
-function encode(protocol::GenerativeModelProtocol, x::AbstractVector; kwargs...)::AbstractVector
-    return _encode(protocol, x; kwargs...)
+function encode(protocol::GenerativeModelProtocol, x::Vector; kwargs...)::Vector
+    return _encode(protocol, reshape(x,:,1); kwargs...)
+end
+
+function _decode(protocol::GenerativeModelProtocol, y::AbstractMatrix, z::AbstractMatrix; kwargs...)::AbstractMatrix
+    fp_y = _precision(protocol).(y)
+    fp_z = _precision(protocol).(z)
+    return _unscale_and_unshift(protocol, _decode(protocol.model, fp_y, fp_z; kwargs...))
 end
 
 function _decode(protocol::GenerativeModelProtocol, z::AbstractMatrix; kwargs...)::AbstractMatrix
-    return _unscale_and_unshift(protocol, _decode(protocol.model, _precision(protocol).(z); kwargs...))
+    y = zeros(eltype(x), 0, size(x,2))
+    return _decode(protocol, y, z; kwargs...)
 end
 
 """
@@ -524,7 +568,25 @@ Decodes the latent space representations `z` back into the data space.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for decoding.
- - `z::AbstractMatrix`: The latent space representations to decode.
+ - `y::Matrix`: The input conditioning variables. 
+ - `z::Matrix`: The latent space representations to decode.
+
+# Keyword Arguments (NormalizingFlow)
+ - `ode_solver`: The ODE solver to use for the normalizing flow.
+ - `t_final::AbstractFloat`: The final time for the ODE solver.
+"""
+function decode(protocol::GenerativeModelProtocol, y::Matrix, z::Matrix; kwargs...)::Matrix
+    return _decode(protocol, y, z; kwargs...)
+end
+
+"""
+    decode(protocol::GenerativeModelProtocol, z::Matrix; kwargs...) -> Matrix
+
+Decodes the latent space representations `z` back into the data space.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use for decoding.
+ - `z::Matrix`: The latent space representations to decode.
 
 # Keyword Arguments (NormalizingFlow)
  - `ode_solver`: The ODE solver to use for the normalizing flow.
@@ -534,8 +596,22 @@ function decode(protocol::GenerativeModelProtocol, z::Matrix; kwargs...)::Matrix
     return _decode(protocol, z; kwargs...)
 end
 
-function _decode(protocol::GenerativeModelProtocol, z::AbstractVector; kwargs...)::AbstractVector
-    return _unscale_and_unshift(protocol, _decode(protocol.model, _precision(protocol).(z); kwargs...))
+"""
+    decode(protocol::GenerativeModelProtocol, z::Vector; kwargs...) -> Vector
+
+Decodes the latent space representations `z` back into the data space.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use for decoding.
+ - `y::Vector`: The input conditioning variables.
+ - `z::Vector`: The latent space representations to decode.
+
+# Keyword Arguments (NormalizingFlow)
+ - `ode_solver`: The ODE solver to use for the normalizing flow.
+ - `t_final::AbstractFloat`: The final time for the ODE solver.
+"""
+function decode(protocol::GenerativeModelProtocol, y::Vector, z::Vector; kwargs...)::Vector
+    return _decode(protocol, reshape(y,:,1), reshape(z,:,1); kwargs...)
 end
 
 """
@@ -545,14 +621,14 @@ Decodes the latent space representations `z` back into the data space.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use for decoding.
- - `z::AbstractVector`: The latent space representations to decode.
+ - `z::Vector`: The latent space representations to decode.
 
 # Keyword Arguments (NormalizingFlow)
  - `ode_solver`: The ODE solver to use for the normalizing flow.
  - `t_final::AbstractFloat`: The final time for the ODE solver.
 """
 function decode(protocol::GenerativeModelProtocol, z::Vector; kwargs...)::Vector
-    return _decode(protocol, z; kwargs...)
+    return _decode(protocol, reshape(z,:,1); kwargs...)
 end
 
 """
