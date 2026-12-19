@@ -167,13 +167,9 @@ function compatible_vae_model(encoders::NamedTuple, decoders::NamedTuple)
         return false
     end
 
-    if _input_size(encoders[1]) != _output_size(decoders[1])
-        @error "Input size of first encoder must match output size of first decoder."
-        return false
-    end
-
-    if 2 * _input_size(decoders[end]) != _output_size(encoders[end])
-        @error "Input size of last decoder must be half the output size of last encoder."
+    cond_vars = _input_size(encoders[1]) - _output_size(decoders[1])
+    if 2 * (_input_size(decoders[end]) - cond_vars) != _output_size(encoders[end])
+        @error "Inconsistent inputs and outputs."
         return false
     end
 
@@ -205,7 +201,7 @@ generative model.
 # Structure Fields
 $TYPEDFIELDS
 """
-@kwdef struct VariationalAutoencoder{EncLayerNames, DecLayerNames, ConditiongVariables} <: AbstractGenerativeModel
+@kwdef struct VariationalAutoencoder{EncLayerNames, DecLayerNames} <: AbstractGenerativeModel
     """Encoder chain of the VAE, responsible for encoding time-series data into a latent representation."""
     encoders::NamedTuple{EncLayerNames, <:Tuple{Vararg{Chain}}}
     """Decoder chain of the VAE, responsible for generating time-series data from the latent representation."""
@@ -220,7 +216,7 @@ $TYPEDFIELDS
         decoders::NamedTuple{DecLayerNames, <:Tuple{Vararg{Chain}}},
         _ps::Ref{<:NamedTuple},
         _st::Ref{<:NamedTuple}
-        ) where {EncLayerNames, DecLayerNames, ConditiongVariables}
+        ) where {EncLayerNames, DecLayerNames}
         if !compatible_vae_model(encoders, decoders)
             @error "Incompatible VariationalAutoencoder architecture!"
             throw(MethodError(VariationalAutoencoder, (encoders, decoders)))
@@ -232,12 +228,12 @@ $TYPEDFIELDS
             _st[] = _st_val
         end
 
-        return new{EncLayerNames, DecLayerNames, ConditiongVariables}(encoders, decoders, _ps, _st)
+        return new{EncLayerNames, DecLayerNames}(encoders, decoders, _ps, _st)
     end
 end
 
-VariationalAutoencoder{EN, DN, CV}(args...; kwargs...) where {EN, DN, CV} = 
-    VariationalAutoencoder(args...; conditioning_variables = CV, kwargs...)
+VariationalAutoencoder{EN, DN}(args...; kwargs...) where {EN, DN} = 
+    VariationalAutoencoder(args...; kwargs...)
 
 """
     GenerativeModelProtocols.VariationalAutoencoder(
@@ -256,14 +252,9 @@ function VariationalAutoencoder(
     encoders::Tuple{Vararg{Chain}}, 
     decoders::Tuple{Vararg{Chain}}
 )
-    input_size = _input_size(encoders[1])
-    output_size = _output_size(decoders[1])
-    conditioning_variables = input_size - output_size
-
     return VariationalAutoencoder(;
         encoders = _named_tuples_from_tuple(encoders, "encoder"), 
-        decoders = _named_tuples_from_tuple(decoders, "decoder");
-        conditioning_variables = conditioning_variables
+        decoders = _named_tuples_from_tuple(decoders, "decoder")
     )
 end
 
