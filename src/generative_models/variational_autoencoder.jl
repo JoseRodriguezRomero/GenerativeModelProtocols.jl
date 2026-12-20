@@ -349,7 +349,7 @@ function _input_size(model::VariationalAutoencoder)::Int
 end
 
 function _latent_size(model::VariationalAutoencoder)::Int
-    return _input_size(model.decoders[end])
+    return _input_size(model.decoders[end]) - _conditioning_variables(model)
 end 
 
 function _conditioning_variables(model::VariationalAutoencoder)::Int
@@ -402,7 +402,7 @@ end
         encoder_name = encoder_names[I]
         input = I == 1 ? x : z[I - 1]
         enc_out, _ = encoders[encoder_name](
-            vcat(input, y), p.encoders[encoder_name], s.encoders[encoder_name]
+            vcat(y, input), p.encoders[encoder_name], s.encoders[encoder_name]
         )
         μ = enc_out[1:latent_dim, :]
         logσ² = _logvar_vae_limits(enc_out[(latent_dim + 1):end, :])
@@ -490,7 +490,7 @@ function _decode_vae(decoders::NamedTuple{LayerNames, <:Tuple{Vararg{Chain}}}, l
         σ = (reverse(σ_rev)..., one.(z[end]))
         logσ² = (reverse(logσ²_rev)..., zero.(z[end]))
 
-        x̂, st_new = decoders[1](z[1], ps[1], st[1])
+        x̂, st_new = decoders[1](vcat(y, z[1]), ps[1], st[1])
         st_decoders_list[1] = st_new
 
         return μ, σ, logσ², x̂, NamedTuple{keys(st)}(st_decoders_list)
@@ -520,7 +520,7 @@ end
 
 function _vae_objective(make_latent_variables, encode_vae, decode_vae, β)
     return function (y, x, ϵ, p, s)
-        z = make_latent_variables(x, ϵ, p, s)
+        z = make_latent_variables(y, x, ϵ, p, s)
         return _vae_elbo(encode_vae, decode_vae, β, y, x, z, p, s)
     end
 end
@@ -543,8 +543,21 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     latent_dim = _latent_size(model)
     num_latent_layers = length(model.encoders)
 
-    loader = load_data(T.(protocol.training_data), batchsize, shuffle) |> device
-    x_init = first(loader)
+    n_cond_vars = _input_size(context_encoder)
+    y_training = protocol.training_data[1:n_cond_vars,:]
+    x_training = protocol.training_data[(n_cond_vars+1):end,:]
+
+    training_batches = n_cond_vars == 0 ?
+        T.(x_training) :
+        (T.(y_training), T.(x_training))
+    loader = load_data(training_batches, batchsize, shuffle) |> device
+    initial_batch = first(loader)
+    if n_cond_vars == 0
+        x_init = initial_batch
+        y_init = similar(x_init, T, 0, size(x_init, 2))
+    else
+        y_init, x_init = initial_batch
+    end
     z_init = ntuple(
         _ -> fill!(
             similar(x_init, T, latent_dim, size(x_init, 2)), zero(T)
@@ -558,30 +571,37 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
 
     make_latent_variables = _function_device_dispatch(
         device, _make_vae_latent_variables(encoders, latent_dim, num_latent_layers),
-        x_init, ϵ_init, ps, st
+        y_init, x_init, ϵ_init, ps, st
     )
 
     decode_vae = _function_device_dispatch(
         device, _decode_vae(decoders, latent_dim), 
-        z_init, ps.decoders, st.decoders
+        y_init, z_init, ps.decoders, st.decoders
     )
 
     encode_vae = _function_device_dispatch(
         device, _encode_vae(encoders, latent_dim),
-        x_init, z_init, ps.encoders, st.encoders
+        y_init, x_init, z_init, ps.encoders, st.encoders
     )
 
     vae_objective = _function_device_dispatch(
         device, _vae_objective(
             make_latent_variables, encode_vae, decode_vae, β_device
         ),
-        x_init, ϵ_init, ps, st
+        y_init, x_init, ϵ_init, ps, st
     )
 
     log_trace = Dict{String,Vector}()
     log_trace["Mean ELBO"] = zeros(T, epochs)
 
-    function _vae_train_step!(x, p_current, s_current, o_current, rng)
+    function _vae_train_step!(batch, p_current, s_current, o_current, rng)
+        if n_cond_vars == 0
+            x = batch
+            y = similar(x, T, 0, size(x, 2))
+        else
+            y, x = batch
+        end
+
         rng_trace = Lux.replicate(rng)
         ϵ, rng_trace = _sample_vae_latent_variables(
             x, latent_dim, num_latent_layers, size(x, 2), rng_trace
@@ -591,16 +611,16 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
 
         Enzyme.autodiff(
             Enzyme.set_runtime_activity(Enzyme.Reverse),
-            Enzyme.Const((y, x, ϵ, p, s) -> vae_objective(x, ϵ, p, s)[1]),
+            Enzyme.Const((y, x, ϵ, p, s) -> vae_objective(y, x, ϵ, p, s)[1]),
             Enzyme.Active,
-            Enzyme.const(y),
+            Enzyme.Const(y),
             Enzyme.Const(x),
             Enzyme.Const(ϵ),
             Enzyme.Duplicated(p_current, loss_grads),
             Enzyme.Const(s_current),
         )
 
-        loss, s_updated = vae_objective(x, ϵ, p_current, s_current)
+        loss, s_updated = vae_objective(y, x, ϵ, p_current, s_current)
         o_updated, p_updated = Optimisers.update(o_current, p_current, loss_grads)
 
         return loss, p_updated, s_updated, o_updated, rng_trace
@@ -615,11 +635,11 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
         epoch_loss = T(0.0)
 
         if (epoch % shuffle_epochs == 0) && shuffle
-            loader = load_data(T.(protocol.training_data), batchsize, shuffle) |> device
+            loader = load_data(training_batches, batchsize, shuffle) |> device
         end
 
-        for x_batch in loader
-            elbo, opt_state, rng = _train_step!(x_batch, opt_state, rng)
+        for batch in loader
+            elbo, opt_state, rng = _train_step!(batch, opt_state, rng)
             epoch_loss += elbo
         end
 
@@ -710,7 +730,7 @@ end
 
 function _vae_decode(decoders, ps, st, y, z, rng = Random.default_rng())
     num_latent_layers = length(decoders)
-    latent_size =  _input_size(decoders[end])
+    latent_size = _input_size(decoders[end]) - size(y, 1)
     T = eltype(z)
 
     scan_decoders = num_latent_layers > 1 && all(i -> typeof(decoders[i]) === typeof(decoders[end]), 2:num_latent_layers)
@@ -741,7 +761,7 @@ function _vae_decode(decoders, ps, st, y, z, rng = Random.default_rng())
         end
     end
 
-    out, _ = _apply_chain(decoders[1], ps.decoders[1], st.decoders[1], z)
+    out, _ = _apply_chain(decoders[1], ps.decoders[1], st.decoders[1], vcat(y, z))
 
     return out, rng
 end

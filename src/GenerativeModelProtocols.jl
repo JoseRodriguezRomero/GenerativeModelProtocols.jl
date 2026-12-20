@@ -85,7 +85,14 @@ struct GenerativeModelProtocol{M<:AbstractGenerativeModel, C<:AbstractContextEnc
     ) where {M<:AbstractGenerativeModel, C<:AbstractContextEncoder, F<:AbstractFloat}
 
         feature_count = isempty(training_data) ? length(mean_training_data) : (size(training_data, 1) - _input_size(context_encoder))
-        normalize_mask = normalize_data isa Bool ? ntuple(_ -> normalize_data, feature_count) : normalize_data
+        if normalize_data isa Bool
+            normalize_mask = ntuple(_ -> normalize_data, feature_count)
+        elseif isempty(training_data)
+            normalize_mask = normalize_data
+        else
+            context_count = _input_size(context_encoder)
+            normalize_mask = ntuple(i -> normalize_data[context_count + i], feature_count)
+        end
 
         return new{M,C,F}(model, context_encoder, training_data, mean_training_data, var_training_data, normalize_mask)
     end
@@ -153,7 +160,8 @@ function GenerativeModelProtocol(model::M, training_data::Matrix{<:AbstractFloat
         length(normalize_mask) == size(copy_training_data, 1) || throw(ArgumentError("normalize_data must have one value per data feature"))
     end
 
-    for i in eachindex(normalize_mask)
+    context_count = _input_size(context_encoder)
+    for i in (context_count + 1):size(copy_training_data, 1)
         if normalize_mask[i]
             copy_training_data[i, :] .= (copy_training_data[i, :] .- mean_training_data[i]) ./ sqrt(var_training_data[i])
         end
@@ -406,8 +414,19 @@ function _shift_and_scale(protocol::GenerativeModelProtocol, x::AbstractMatrix)
         return result
     end
 
-    shifts = T[protocol.normalize_data[i] ? protocol.mean_training_data[i] : zero(T) for i in eachindex(protocol.normalize_data)]
-    scales = T[protocol.normalize_data[i] ? sqrt(protocol.var_training_data[i]) : one(T) for i in eachindex(protocol.normalize_data)]
+    feature_count = size(x, 1)
+    feature_offset = length(protocol.mean_training_data) - feature_count
+    normalization_offset = length(protocol.normalize_data) - feature_count
+    shifts = T[
+        protocol.normalize_data[normalization_offset + i] ?
+        protocol.mean_training_data[feature_offset + i] : zero(T)
+        for i in 1:feature_count
+    ]
+    scales = T[
+        protocol.normalize_data[normalization_offset + i] ?
+        sqrt(protocol.var_training_data[feature_offset + i]) : one(T)
+        for i in 1:feature_count
+    ]
     return (result .- reshape(shifts, :, 1)) ./ reshape(scales, :, 1)
 end
 
@@ -422,8 +441,19 @@ function _unscale_and_unshift(protocol::GenerativeModelProtocol, x::AbstractMatr
         return result
     end
 
-    scales = T[protocol.normalize_data[i] ? sqrt(protocol.var_training_data[i]) : one(T) for i in eachindex(protocol.normalize_data)]
-    shifts = T[protocol.normalize_data[i] ? protocol.mean_training_data[i] : zero(T) for i in eachindex(protocol.normalize_data)]
+    feature_count = size(x, 1)
+    feature_offset = length(protocol.mean_training_data) - feature_count
+    normalization_offset = length(protocol.normalize_data) - feature_count
+    scales = T[
+        protocol.normalize_data[normalization_offset + i] ?
+        sqrt(protocol.var_training_data[feature_offset + i]) : one(T)
+        for i in 1:feature_count
+    ]
+    shifts = T[
+        protocol.normalize_data[normalization_offset + i] ?
+        protocol.mean_training_data[feature_offset + i] : zero(T)
+        for i in 1:feature_count
+    ]
     return result .* reshape(scales, :, 1) .+ reshape(shifts, :, 1)
 end
 
