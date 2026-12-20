@@ -7,8 +7,8 @@ end
 
 Identity(input_size::Int) = Identity(
     input_size,
-    Ref{NamedTuple}(NamedTuple()),
-    Ref{NamedTuple}(NamedTuple())
+    Ref{NamedTuple}((; context_encoder = (;))),
+    Ref{NamedTuple}((; context_encoder = (;)))
 )
 
 @compat public Identity

@@ -421,7 +421,7 @@ function _make_vae_latent_variables(encoders, latent_dim::Int, num_latent_layers
     return function (y, x, ϵ, p, s)
         T = eltype(x)
         return _make_vae_latent_variables_layers(
-            Val(1), Val(num_latent_layers), encoders, y, x, (), ϵ, p, s, latent_dim, T
+            Val(1), Val(num_latent_layers), encoders, y, x, (), ϵ, p.model, s.model, latent_dim, T
         )
     end
 end
@@ -499,8 +499,8 @@ end
 
 function _vae_elbo(encode_vae, decode_vae, β::AbstractFloat, y, x, z, ps, st)
     T = eltype(x)
-    μ_enc, σ_enc, logσ²_enc, _st_enc = encode_vae(y, x, z, ps.encoders, st.encoders)
-    μ_dec, σ_dec, logσ²_dec, x̂, _st_dec = decode_vae(y, z, ps.decoders, st.decoders)
+    μ_enc, σ_enc, logσ²_enc, _st_enc = encode_vae(y, x, z, ps.model.encoders, st.model.encoders)
+    μ_dec, σ_dec, logσ²_dec, x̂, _st_dec = decode_vae(y, z, ps.model.decoders, st.model.decoders)
 
     recon_loss = T(0.5) * mean(sum((x .- x̂) .^ 2, dims = 1))
 
@@ -513,7 +513,7 @@ function _vae_elbo(encode_vae, decode_vae, β::AbstractFloat, y, x, z, ps, st)
 
     kl_loss = T(0.5) * kl_sum / (size(x, 2) * length(μ_enc))
 
-    _st = (encoders = _st_enc, decoders = _st_dec)
+    _st = (model = (encoders = _st_enc, decoders = _st_dec), context_encoder = st.context_encoder)
 
     return recon_loss + β * kl_loss, _st
 end
@@ -533,15 +533,18 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     T = eltype(precision([1.0]))
 
     context_encoder = protocol.context_encoder
-    ps = precision(merge(model._ps[], context_encoder._ps[])) |> device
-    st = precision(merge(model._st[], context_encoder._st[])) |> device
+    ps = precision((model = model._ps[], context_encoder = context_encoder._ps[])) |> device
+    st = precision((model = model._st[], context_encoder = context_encoder._st[])) |> device
 
     encoders = model.encoders
     decoders = model.decoders
 
-    β_device = T(β) |> device
     latent_dim = _latent_size(model)
     num_latent_layers = length(model.encoders)
+
+    β_device = T(β) |> device
+    latent_dim_device = latent_dim |> device
+    num_latent_layers_device = num_latent_layers |> device
 
     n_cond_vars = _input_size(context_encoder)
     y_training = protocol.training_data[1:n_cond_vars,:]
@@ -576,12 +579,12 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
 
     decode_vae = _function_device_dispatch(
         device, _decode_vae(decoders, latent_dim), 
-        y_init, z_init, ps.decoders, st.decoders
+        y_init, z_init, ps.model.decoders, st.model.decoders
     )
 
     encode_vae = _function_device_dispatch(
         device, _encode_vae(encoders, latent_dim),
-        y_init, x_init, z_init, ps.encoders, st.encoders
+        y_init, x_init, z_init, ps.model.encoders, st.model.encoders
     )
 
     vae_objective = _function_device_dispatch(
@@ -604,7 +607,7 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
 
         rng_trace = Lux.replicate(rng)
         ϵ, rng_trace = _sample_vae_latent_variables(
-            x, latent_dim, num_latent_layers, size(x, 2), rng_trace
+            x, latent_dim_device, num_latent_layers_device, size(x, 2), rng_trace
         )
 
         loss_grads = Enzyme.make_zero(p_current)
@@ -653,8 +656,8 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     end
     if print_log; println("Training complete!") end
 
-    model._ps[] = opt_state.parameters |> cpu_device()
-    model._st[] = opt_state.states |> cpu_device()
+    model._ps[] = opt_state.parameters.model |> cpu_device()
+    model._st[] = opt_state.states.model |> cpu_device()
 
     return log_trace
 end
