@@ -37,14 +37,14 @@ end
 struct Transformer{M <: Lux.AbstractLuxLayer} <: AbstractContextEncoder
     seq_len::Int
     model::M
-    _ps::Ref{Any}
-    _st::Ref{Any}
+    _ps::Ref{NamedTuple}
+    _st::Ref{NamedTuple}
 
     function Transformer(
         seq_len::Int,
         model::M,
-        _ps::Ref{Any},
-        _st::Ref{Any}
+        _ps::Ref{NamedTuple},
+        _st::Ref{NamedTuple}
     ) where {M <: Lux.AbstractLuxLayer}
         
         if isempty(_ps[]) || isempty(_st[])
@@ -58,7 +58,12 @@ struct Transformer{M <: Lux.AbstractLuxLayer} <: AbstractContextEncoder
 end
 
 Transformer(seq_len::Int, model::M) where {M <: Lux.AbstractLuxLayer} =
-    Transformer(seq_len, model, Ref{Any}(NamedTuple()), Ref{Any}(NamedTuple()))
+    Transformer(
+        seq_len,
+        model,
+        Ref{NamedTuple}(NamedTuple()),
+        Ref{NamedTuple}(NamedTuple())
+    )
 
 @compat public Transformer
 

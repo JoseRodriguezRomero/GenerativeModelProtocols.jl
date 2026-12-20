@@ -798,6 +798,7 @@ function Base.display(protocol::GenerativeModelProtocol)
     println("mean_training_data = $(summary(protocol.mean_training_data))")
     println("var_training_data  = $(summary(protocol.var_training_data))")
     println("model              = $(Base.typename(typeof(protocol.model)).wrapper)")
+    println("context_encoder    = $(Base.typename(typeof(protocol.context_encoder)).wrapper)")
 end
 
 include("auxiliary/auxiliary.jl")

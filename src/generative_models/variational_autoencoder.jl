@@ -426,17 +426,17 @@ function _make_vae_latent_variables(encoders, latent_dim::Int, num_latent_layers
     end
 end
 
-@inline function _encode_vae_layers(::Val{I}, ::Val{N}, encoders, x, z, latent_dim, T, ps, st, st_encoders_list) where {I, N}
+@inline function _encode_vae_layers(::Val{I}, ::Val{N}, encoders, y, x, z, latent_dim, T, ps, st, st_encoders_list) where {I, N}
     if I <= N
         input = I == 1 ? x : z[I - 1]
-        enc_out, st_new = encoders[I](input, ps[I], st[I])
+        enc_out, st_new = encoders[I](vcat(y,input), ps[I], st[I])
         st_encoders_list[I] = st_new
         μ = enc_out[1:latent_dim, :]
         logσ² = _logvar_vae_limits(enc_out[(latent_dim + 1):end, :])
         σ = exp.(logσ² .* T(0.5f0))
 
         μ_rest, σ_rest, logσ²_rest = _encode_vae_layers(
-            Val(I + 1), Val(N), encoders, x, z, latent_dim, T, ps, st,
+            Val(I + 1), Val(N), encoders, y, x, z, latent_dim, T, ps, st,
             st_encoders_list
         )
         return (μ, μ_rest...), (σ, σ_rest...), (logσ², logσ²_rest...)
@@ -446,12 +446,12 @@ end
 end
 
 function _encode_vae(encoders::NamedTuple{LayerNames, <:Tuple{Vararg{Chain}}}, latent_dim::Int) where {LayerNames}
-    return function (x, z, ps, st)
+    return function (y, x, z, ps, st)
         T = eltype(x)
         st_encoders_list = Any[st...]
 
         μ, σ, logσ² = _encode_vae_layers(
-            Val(1), Val(length(LayerNames)), encoders, x, z, latent_dim, T, ps,
+            Val(1), Val(length(LayerNames)), encoders, y, x, z, latent_dim, T, ps,
             st, st_encoders_list
         )
 
@@ -459,16 +459,16 @@ function _encode_vae(encoders::NamedTuple{LayerNames, <:Tuple{Vararg{Chain}}}, l
     end
 end
 
-@inline function _decode_vae_layers(::Val{I}, decoders, z, latent_dim, T, ps, st, st_decoders_list) where {I}
+@inline function _decode_vae_layers(::Val{I}, decoders, y, z, latent_dim, T, ps, st, st_decoders_list) where {I}
     if I > 1
-        dec_out, st_new = decoders[I](z[I], ps[I], st[I])
+        dec_out, st_new = decoders[I](vcat(y,z[I]), ps[I], st[I])
         st_decoders_list[I] = st_new
         μ = dec_out[1:latent_dim, :]
         logσ² = _logvar_vae_limits(dec_out[(latent_dim + 1):end, :])
         σ = exp.(logσ² .* T(0.5))
 
         μ_rest, σ_rest, logσ²_rest = _decode_vae_layers(
-            Val(I - 1), decoders, z, latent_dim, T, ps, st,
+            Val(I - 1), decoders, y, z, latent_dim, T, ps, st,
             st_decoders_list
         )
         return (μ, μ_rest...), (σ, σ_rest...), (logσ², logσ²_rest...)
@@ -478,12 +478,12 @@ end
 end
 
 function _decode_vae(decoders::NamedTuple{LayerNames, <:Tuple{Vararg{Chain}}}, latent_dim::Int) where {LayerNames}
-    return function (z, ps, st)
+    return function (y, z, ps, st)
         T = eltype(first(z))
         st_decoders_list = Any[st...]
 
         μ_rev, σ_rev, logσ²_rev = _decode_vae_layers(
-            Val(length(LayerNames)), decoders, z, latent_dim, T, ps, st,
+            Val(length(LayerNames)), decoders, y, z, latent_dim, T, ps, st,
             st_decoders_list
         )
         μ = (reverse(μ_rev)..., zero.(z[end]))
@@ -497,10 +497,10 @@ function _decode_vae(decoders::NamedTuple{LayerNames, <:Tuple{Vararg{Chain}}}, l
     end
 end
 
-function _vae_elbo(encode_vae, decode_vae, β::AbstractFloat, x, z, ps, st)
+function _vae_elbo(encode_vae, decode_vae, β::AbstractFloat, y, x, z, ps, st)
     T = eltype(x)
-    μ_enc, σ_enc, logσ²_enc, _st_enc = encode_vae(x, z, ps.encoders, st.encoders)
-    μ_dec, σ_dec, logσ²_dec, x̂, _st_dec = decode_vae(z, ps.decoders, st.decoders)
+    μ_enc, σ_enc, logσ²_enc, _st_enc = encode_vae(y, x, z, ps.encoders, st.encoders)
+    μ_dec, σ_dec, logσ²_dec, x̂, _st_dec = decode_vae(y, z, ps.decoders, st.decoders)
 
     recon_loss = T(0.5) * mean(sum((x .- x̂) .^ 2, dims = 1))
 
@@ -519,9 +519,9 @@ function _vae_elbo(encode_vae, decode_vae, β::AbstractFloat, x, z, ps, st)
 end
 
 function _vae_objective(make_latent_variables, encode_vae, decode_vae, β)
-    return function (x, ϵ, p, s)
+    return function (y, x, ϵ, p, s)
         z = make_latent_variables(x, ϵ, p, s)
-        return _vae_elbo(encode_vae, decode_vae, β, x, z, p, s)
+        return _vae_elbo(encode_vae, decode_vae, β, y, x, z, p, s)
     end
 end
 
@@ -532,8 +532,9 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     
     T = eltype(precision([1.0]))
 
-    ps = precision(model._ps[]) |> device
-    st = precision(model._st[]) |> device
+    context_encoder = protocol.context_encoder
+    ps = precision(merge(model._ps[], context_encoder._ps[])) |> device
+    st = precision(merge(model._st[], context_encoder._st[])) |> device
 
     encoders = model.encoders
     decoders = model.decoders
@@ -590,8 +591,9 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
 
         Enzyme.autodiff(
             Enzyme.set_runtime_activity(Enzyme.Reverse),
-            Enzyme.Const((x, ϵ, p, s) -> vae_objective(x, ϵ, p, s)[1]),
+            Enzyme.Const((y, x, ϵ, p, s) -> vae_objective(x, ϵ, p, s)[1]),
             Enzyme.Active,
+            Enzyme.const(y),
             Enzyme.Const(x),
             Enzyme.Const(ϵ),
             Enzyme.Duplicated(p_current, loss_grads),

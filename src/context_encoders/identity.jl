@@ -1,6 +1,15 @@
 struct Identity <: AbstractContextEncoder
     input_size::Int
+
+    _ps::Ref{NamedTuple}
+    _st::Ref{NamedTuple}
 end
+
+Identity(input_size::Int) = Identity(
+    input_size,
+    Ref{NamedTuple}(NamedTuple()),
+    Ref{NamedTuple}(NamedTuple())
+)
 
 @compat public Identity
 
