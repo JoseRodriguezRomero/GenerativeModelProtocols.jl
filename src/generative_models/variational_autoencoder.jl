@@ -583,7 +583,7 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     loader = load_data(training_batches, batchsize, shuffle) |> device
     initial_batch = first(loader)
     if n_cond_vars == 0
-        x_init = initial_batch
+        x_init = initial_batch[2]
         y_init = similar(x_init, T, 0, size(x_init, 2))
     else
         y_init, x_init = initial_batch
@@ -609,7 +609,7 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
 
     function _vae_train_step!(batch, p_current, s_current, o_current, rng)
         if n_cond_vars == 0
-            x = batch
+            x = batch[2]
             y = similar(x, T, 0, size(x, 2))
         else
             y, x = batch

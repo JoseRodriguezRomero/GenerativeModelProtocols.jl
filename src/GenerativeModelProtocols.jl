@@ -659,7 +659,7 @@ function _decode(protocol::GenerativeModelProtocol, y::AbstractMatrix, z::Abstra
 end
 
 function _decode(protocol::GenerativeModelProtocol, z::AbstractMatrix; kwargs...)::AbstractMatrix
-    y = zeros(eltype(x), 0, size(x,2))
+    y = zeros(eltype(z), 0, size(z,2))
     return _decode(protocol, y, z; kwargs...)
 end
 
