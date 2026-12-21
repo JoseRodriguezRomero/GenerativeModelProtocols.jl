@@ -468,7 +468,8 @@ function _sample(protocol::GenerativeModelProtocol, y::AbstractMatrix, n_samples
         throw(DimensionMismatch("The number of columns of y does not match n_samples."))
     end
 
-    return _unscale_and_unshift(protocol, _sample(protocol.model, protocol.context_encoder(y), sample_count; kwargs...))
+    y_encoded = protocol.context_encoder(_precision(protocol).(y))
+    return _unscale_and_unshift(protocol, _sample(protocol.model, y_encoded, sample_count; kwargs...))
 end
 
 function _sample(protocol::GenerativeModelProtocol, n_samples::Number; kwargs...)
@@ -493,7 +494,8 @@ function (protocol::GenerativeModelProtocol)(; kwargs...)
 end
 
 function _categorize(protocol::GenerativeModelProtocol, y::AbstractMatrix, x::AbstractMatrix)::AbstractMatrix
-    return _categorize(protocol.model, protocol.context_encoder(y), _shift_and_scale(protocol, x))
+    y_encoded = protocol.context_encoder(_precision(protocol).(y))
+    return _categorize(protocol.model, y_encoded, _shift_and_scale(protocol, x))
 end
 
 function _categorize(protocol::GenerativeModelProtocol, x::AbstractMatrix)::AbstractMatrix
@@ -571,11 +573,12 @@ function categorize(protocol::GenerativeModelProtocol, x::Vector)::Vector
 end
 
 function _encode(protocol::GenerativeModelProtocol, y::AbstractMatrix, x::AbstractMatrix; kwargs...)::AbstractMatrix
-    return _encode(protocol.model, protocol.context_encoder(y), _shift_and_scale(protocol, x); kwargs...)
+    y_encoded = protocol.context_encoder(_precision(protocol).(y))
+    return _encode(protocol.model, y_encoded, _shift_and_scale(protocol, x); kwargs...)
 end
 
 function _encode(protocol::GenerativeModelProtocol, x::AbstractMatrix; kwargs...)::AbstractMatrix
-    y = zeros(eltype(x), 0, size(x,2))
+    y = zeros(_precision(protocol), 0, size(x,2))
     return _encode(protocol, y, x; kwargs...)
 end
 
@@ -650,7 +653,7 @@ function encode(protocol::GenerativeModelProtocol, x::Vector; kwargs...)::Vector
 end
 
 function _decode(protocol::GenerativeModelProtocol, y::AbstractMatrix, z::AbstractMatrix; kwargs...)::AbstractMatrix
-    fp_y = _precision(protocol).(y)
+    fp_y = protocol.context_encoder(_precision(protocol).(y))
     fp_z = _precision(protocol).(z)
     return _unscale_and_unshift(protocol, _decode(protocol.model, protocol.context_encoder(fp_y), fp_z; kwargs...))
 end

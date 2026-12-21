@@ -13,13 +13,19 @@ function _vae_default_encoder_final_network(
     num_augmented_inputs = num_inputs + conditioning_variables
 
     if hidden_layers == 0
-        return Chain(Dense(num_augmented_inputs => 2*latent_dim))
+        return Chain(
+            Lux.LayerNorm(num_augmented_inputs),
+            Dense(num_augmented_inputs => 2*latent_dim)
+        )
     else
-        layers = (Dense(num_augmented_inputs => hidden_layer_size, activation_function),)
-        for _ in 1:(hidden_layers - 1)
-            layers = (layers..., Dense(hidden_layer_size => hidden_layer_size, activation_function))
-        end
-        layers = (layers..., Dense(hidden_layer_size => 2*latent_dim))
+        layers = (
+            Dense(num_augmented_inputs => hidden_layer_size, activation_function),
+            ntuple(
+                _ -> Dense(hidden_layer_size => hidden_layer_size, activation_function),
+                hidden_layers - 1,
+            )...,
+            Dense(hidden_layer_size => 2*latent_dim),
+        )
         return Chain(layers...)
     end
 end
@@ -34,13 +40,19 @@ function _vae_default_encoder_mid_network(
     augmented_latent_dim = latent_dim + conditioning_variables
 
     if hidden_layers == 0
-        return Chain(Dense(augmented_latent_dim => 2*latent_dim))
+        return Chain(
+            Lux.LayerNorm(augmented_latent_dim),
+            Dense(augmented_latent_dim => 2*latent_dim)
+        )
     else
-        layers = (Dense(augmented_latent_dim => hidden_layer_size, activation_function),)
-        for _ in 1:(hidden_layers - 1)
-            layers = (layers..., Dense(hidden_layer_size => hidden_layer_size, activation_function))
-        end
-        layers = (layers..., Dense(hidden_layer_size => 2*latent_dim))
+        layers = (
+            Dense(augmented_latent_dim => hidden_layer_size, activation_function),
+            ntuple(
+                _ -> Dense(hidden_layer_size => hidden_layer_size, activation_function),
+                hidden_layers - 1,
+            )...,
+            Dense(hidden_layer_size => 2*latent_dim),
+        )
         return Chain(layers...)
     end
 end
@@ -90,13 +102,19 @@ function _vae_default_decoder_final_network(
     augmented_latent_dim = latent_dim + conditioning_variables
 
     if hidden_layers == 0
-        return Chain(Dense(augmented_latent_dim => num_inputs))
+        return Chain(
+            Lux.LayerNorm(augmented_latent_dim),
+            Dense(augmented_latent_dim => num_inputs)
+        )
     else
-        layers = (Dense(augmented_latent_dim => hidden_layer_size, activation_function),)
-        for _ in 1:(hidden_layers - 1)
-            layers = (layers..., Dense(hidden_layer_size => hidden_layer_size, activation_function))
-        end
-        layers = (layers..., Dense(hidden_layer_size => num_inputs))
+        layers = (
+            Dense(augmented_latent_dim => hidden_layer_size, activation_function),
+            ntuple(
+                _ -> Dense(hidden_layer_size => hidden_layer_size, activation_function),
+                hidden_layers - 1,
+            )...,
+            Dense(hidden_layer_size => num_inputs),
+        )
         return Chain(layers...)
     end
 end
@@ -111,13 +129,19 @@ function _vae_default_decoder_mid_network(
     augmented_latent_dim = latent_dim + conditioning_variables
 
     if hidden_layers == 0
-        return Chain(Dense(augmented_latent_dim => 2*latent_dim))
+        return Chain(
+            Lux.LayerNorm(augmented_latent_dim),
+            Dense(augmented_latent_dim => 2*latent_dim)
+        )
     else
-        layers = (Dense(augmented_latent_dim => hidden_layer_size, activation_function),)
-        for _ in 1:(hidden_layers - 1)
-            layers = (layers..., Dense(hidden_layer_size => hidden_layer_size, activation_function))
-        end
-        layers = (layers..., Dense(hidden_layer_size => 2*latent_dim))
+        layers = (
+            Dense(augmented_latent_dim => hidden_layer_size, activation_function),
+            ntuple(
+                _ -> Dense(hidden_layer_size => hidden_layer_size, activation_function),
+                hidden_layers - 1,
+            )...,
+            Dense(hidden_layer_size => 2*latent_dim),
+        )
         return Chain(layers...)
     end
 end
@@ -142,7 +166,8 @@ function _vae_default_decoder_network(
     )
 
     if latent_layers > 1
-        decoders[2:end] = [_vae_default_decoder_mid_network(
+        decoders[2:end] = [
+            _vae_default_decoder_mid_network(
                 latent_dim, 
                 hidden_layers - 1, 
                 hidden_layer_size, 
@@ -224,8 +249,8 @@ $TYPEDFIELDS
 
         if isempty(_ps[]) || isempty(_st[])
             _ps_val, _st_val = Lux.setup(Random.default_rng(), (encoders = encoders, decoders = decoders))
-            _ps[] = _ps_val
-            _st[] = _st_val
+            _ps[] = (; model = _ps_val)
+            _st[] = (; model = _st_val)
         end
 
         return new{EncLayerNames, DecLayerNames}(encoders, decoders, _ps, _st)
@@ -519,9 +544,10 @@ function _vae_elbo(encode_vae, decode_vae, β::AbstractFloat, y, x, z, ps, st)
 end
 
 function _vae_objective(make_latent_variables, encode_vae, decode_vae, β)
-    return function (y, x, ϵ, p, s)
-        z = make_latent_variables(y, x, ϵ, p, s)
-        return _vae_elbo(encode_vae, decode_vae, β, y, x, z, p, s)
+    return function (context_encoder, y, x, ϵ, p, s)
+        y_encoded = _eval(context_encoder, y, p, s)
+        z = make_latent_variables(y_encoded, x, ϵ, p, s)
+        return _vae_elbo(encode_vae, decode_vae, β, y_encoded, x, z, p, s)
     end
 end
 
@@ -533,8 +559,10 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     T = eltype(precision([1.0]))
 
     context_encoder = protocol.context_encoder
-    ps = precision((model = model._ps[], context_encoder = context_encoder._ps[])) |> device
-    st = precision((model = model._st[], context_encoder = context_encoder._st[])) |> device
+    ps = precision(merge(model._ps[], context_encoder._ps[])) |> device
+    st = precision(merge(model._st[], context_encoder._st[])) |> device
+    context_encoder._ps[] = (; context_encoder = ps.context_encoder)
+    context_encoder._st[] = (; context_encoder = st.context_encoder)
 
     encoders = model.encoders
     decoders = model.decoders
@@ -550,9 +578,8 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     y_training = protocol.training_data[1:n_cond_vars,:]
     x_training = protocol.training_data[(n_cond_vars+1):end,:]
 
-    training_batches = n_cond_vars == 0 ?
-        T.(x_training) :
-        (T.(y_training), T.(x_training))
+    training_batches = (T.(y_training), T.(x_training))
+    
     loader = load_data(training_batches, batchsize, shuffle) |> device
     initial_batch = first(loader)
     if n_cond_vars == 0
@@ -561,37 +588,20 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     else
         y_init, x_init = initial_batch
     end
-    z_init = ntuple(
-        _ -> fill!(
-            similar(x_init, T, latent_dim, size(x_init, 2)), zero(T)
-        ),
-        num_latent_layers
-    )
+    
     ϵ_init = ntuple(
         _ -> fill!(similar(x_init, T, latent_dim, size(x_init, 2)), zero(T)),
         num_latent_layers
     )
-
-    make_latent_variables = _function_device_dispatch(
-        device, _make_vae_latent_variables(encoders, latent_dim, num_latent_layers),
-        y_init, x_init, ϵ_init, ps, st
-    )
-
-    decode_vae = _function_device_dispatch(
-        device, _decode_vae(decoders, latent_dim), 
-        y_init, z_init, ps.model.decoders, st.model.decoders
-    )
-
-    encode_vae = _function_device_dispatch(
-        device, _encode_vae(encoders, latent_dim),
-        y_init, x_init, z_init, ps.model.encoders, st.model.encoders
-    )
+    
+    make_latent_variables = _make_vae_latent_variables(encoders, latent_dim, num_latent_layers)
+    decode_vae = _decode_vae(decoders, latent_dim)
+    encode_vae = _encode_vae(encoders, latent_dim)
 
     vae_objective = _function_device_dispatch(
-        device, _vae_objective(
-            make_latent_variables, encode_vae, decode_vae, β_device
-        ),
-        y_init, x_init, ϵ_init, ps, st
+        device,
+        _vae_objective(make_latent_variables, encode_vae, decode_vae, β_device),
+        context_encoder, y_init, x_init, ϵ_init, ps, st
     )
 
     log_trace = Dict{String,Vector}()
@@ -614,16 +624,24 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
 
         Enzyme.autodiff(
             Enzyme.set_runtime_activity(Enzyme.Reverse),
-            Enzyme.Const((y, x, ϵ, p, s) -> vae_objective(y, x, ϵ, p, s)[1]),
+            Enzyme.Const(
+                (y, x, ϵ, p, s, objective) ->
+                    objective(context_encoder, y, x, ϵ, p, s)[1]
+            ),
             Enzyme.Active,
             Enzyme.Const(y),
             Enzyme.Const(x),
             Enzyme.Const(ϵ),
             Enzyme.Duplicated(p_current, loss_grads),
             Enzyme.Const(s_current),
+            Enzyme.Const(vae_objective),
         )
 
-        loss, s_updated = vae_objective(y, x, ϵ, p_current, s_current)
+        loss, s_updated = vae_objective(
+            context_encoder,
+            y, x, ϵ, p_current, s_current
+        )
+
         o_updated, p_updated = Optimisers.update(o_current, p_current, loss_grads)
 
         return loss, p_updated, s_updated, o_updated, rng_trace
@@ -656,14 +674,23 @@ function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencode
     end
     if print_log; println("Training complete!") end
 
-    model._ps[] = opt_state.parameters.model |> cpu_device()
-    model._st[] = opt_state.states.model |> cpu_device()
+    trained_ps_model = opt_state.parameters.model |> cpu_device()
+    trained_st_model = opt_state.states.model |> cpu_device()
+
+    trained_ps_context_encoder = opt_state.parameters.context_encoder |> cpu_device()
+    trained_st_context_encoder = opt_state.states.context_encoder |> cpu_device()
+
+    model._ps[] = (; model = trained_ps_model)
+    model._st[] = (; model = trained_st_model)
+
+    protocol.context_encoder._ps[] = (; context_encoder = trained_ps_context_encoder)
+    protocol.context_encoder._st[] = (; context_encoder = trained_st_context_encoder)
 
     return log_trace
 end
 
 function _precision(model::VariationalAutoencoder)
-    return eltype(model._ps[].encoders.encoder_1.layer_1.weight)
+    return eltype(model._ps[].model.encoders.encoder_1.layer_1.weight)
 end
 
 function _vae_encode_scan_step(yz, packed, encoder, parameters, state, latent_size, T, rng)
@@ -717,7 +744,7 @@ function _vae_encode(encoders, ps, st, y, x, rng = Random.default_rng())
 end
 
 function _encode(model::VariationalAutoencoder, y::AbstractMatrix, x::AbstractMatrix)
-    return first(_vae_encode(model.encoders, model._ps[], model._st[], y, x))
+    return first(_vae_encode(model.encoders, model._ps[].model, model._st[].model, y, x))
 end
 
 function _encode(model::VariationalAutoencoder, y::AbstractVector, x::AbstractVector)
@@ -770,7 +797,7 @@ function _vae_decode(decoders, ps, st, y, z, rng = Random.default_rng())
 end
 
 function _decode(model::VariationalAutoencoder, y::AbstractMatrix, z::AbstractMatrix)
-    return first(_vae_decode(model.decoders, model._ps[], model._st[], y, z))
+    return first(_vae_decode(model.decoders, model._ps[].model, model._st[].model, y, z))
 end
 
 function _decode(model::VariationalAutoencoder, y::AbstractVector, z::AbstractVector)

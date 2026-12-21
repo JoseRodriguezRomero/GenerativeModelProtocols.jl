@@ -34,36 +34,37 @@ function build_transformer_model(
     )
 end
 
-struct Transformer{M <: Lux.AbstractLuxLayer} <: AbstractContextEncoder
+struct Transformer{M <: Lux.AbstractLuxLayer, P <: NamedTuple, S <: NamedTuple} <: AbstractContextEncoder
     seq_len::Int
     model::M
-    _ps::Ref{NamedTuple}
-    _st::Ref{NamedTuple}
+    _ps::Base.RefValue{P}
+    _st::Base.RefValue{S}
 
     function Transformer(
         seq_len::Int,
         model::M,
-        _ps::Ref{NamedTuple},
-        _st::Ref{NamedTuple}
-    ) where {M <: Lux.AbstractLuxLayer}
-        
+        _ps::Base.RefValue{P} = Ref(NamedTuple()),
+        _st::Base.RefValue{S} = Ref(NamedTuple())
+    ) where {M <: Lux.AbstractLuxLayer, P <: NamedTuple, S <: NamedTuple}
         if isempty(_ps[]) || isempty(_st[])
             ps_val, st_val = Lux.setup(Random.default_rng(), model)
-            _ps[] = ps_val
-            _st[] = st_val
+            _ps[] = (; context_encoder = ps_val)
+            _st[] = (; context_encoder = st_val)
         end
 
-        return new{M}(seq_len, model, _ps, _st)
+        return new{M, typeof(_ps[]), typeof(_st[])}(seq_len, model, _ps, _st)
     end
 end
 
-Transformer(seq_len::Int, model::M) where {M <: Lux.AbstractLuxLayer} =
-    Transformer(
-        seq_len,
-        model,
-        Ref{NamedTuple}(NamedTuple()),
-        Ref{NamedTuple}(NamedTuple())
-    )
+function Transformer(; 
+    seq_len::Int, 
+    model::Lux.AbstractLuxLayer, 
+    _ps = Ref(NamedTuple()), 
+    _st = Ref(NamedTuple())
+)
+    return Transformer(seq_len, model, _ps, _st)
+end
+
 
 @compat public Transformer
 
@@ -101,24 +102,53 @@ function Transformer(input_dim::Int, output_dim::Int;
         Dense(d_model * seq_len => output_dim)
     )
 
-    return Transformer(seq_len, model)
+    return Transformer(; seq_len = seq_len, model = model)
 end
 
 _input_size(context_model::Transformer) = context_model.model.layers[1].in_dims
 _output_size(context_model::Transformer) = context_model.model.layers[end].out_dims
 
-function _eval(context_model::Transformer, y::AbstractMatrix)::AbstractMatrix
-    input_dim = _input_size(context_model)
+function _apply_context_encoder_transformer(
+    layer::Enzyme.Const,
+    x,
+    ps,
+    st,
+)
+    Lux.apply(layer.val, x, ps, st)
+end
 
-    if size(y, 1) != input_dim
-        throw(DimensionMismatch("Expected input matrix with $(input_dim) rows, got $(size(y, 1))"))
-    end
+function _eval(
+    context_encoder::Transformer,
+    y::AbstractMatrix,
+    ps::NamedTuple,
+    st::NamedTuple,
+)::AbstractMatrix
+
+    input_dim = _input_size(context_encoder)
+
+    size(y, 1) == input_dim ||
+        throw(DimensionMismatch(
+            "Expected input matrix with $(input_dim) rows, got $(size(y, 1))"
+        ))
 
     batch_size = size(y, 2)
-    model_input = repeat(reshape(y, input_dim, 1, batch_size), 1, context_model.seq_len, 1)
+    model_input = repeat(
+        reshape(y, input_dim, 1, batch_size),
+        1,
+        context_encoder.seq_len,
+        1,
+    )
 
-    st_test = Lux.testmode(context_model._st[])
-    out_matrix, _ = Lux.apply(context_model.model, model_input, context_model._ps[], st_test)
+    out_matrix, _ = _apply_context_encoder_transformer(
+        Enzyme.Const(context_encoder.model),
+        model_input,
+        ps.context_encoder,
+        Lux.testmode(st.context_encoder),
+    )
 
-    return dropdims(out_matrix; dims=2)
+    return out_matrix
+end
+
+function _eval(context_encoder::Transformer, y::AbstractMatrix)::AbstractMatrix
+    return _eval(context_encoder, y, context_encoder._ps[], context_encoder._st[])
 end

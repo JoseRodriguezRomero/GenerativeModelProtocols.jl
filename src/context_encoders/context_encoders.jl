@@ -1,3 +1,4 @@
+include("chain.jl")
 include("identity.jl")
 include("transformer.jl")
 
