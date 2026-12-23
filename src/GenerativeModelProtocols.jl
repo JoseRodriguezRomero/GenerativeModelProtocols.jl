@@ -130,11 +130,14 @@ training parameters, optimiser and compute device.
  - `hybrid_normalization_threshold::AbstractFloat`: Threshold value used for hybrid mode training data normalization (default is `1.0E-6`).
  - `kwargs...`: Additional keyword arguments for the generative model protocol.
 """
-function GenerativeModelProtocol(model::M, training_data::Matrix{<:AbstractFloat} = zeros(Float32, _input_size(model), 0);
+function GenerativeModelProtocol(
+    model::M, 
+    training_data::Matrix{<:AbstractFloat} = zeros(Float32, _input_size(model), 0);
     normalize_data::Union{Bool,Tuple{Vararg{Bool}},DataNormalization} = hybrid_normalization,
     hybrid_normalization_threshold::AbstractFloat = 1.0E-6,
     context_encoder::C = Identity(size(training_data,1) - _conditioned_variables(model)),
-    kwargs...) where {M<:AbstractGenerativeModel,C<:AbstractContextEncoder}
+    kwargs...
+) where {M<:AbstractGenerativeModel,C<:AbstractContextEncoder}
 
     copy_training_data = deepcopy(training_data)
 
@@ -174,6 +177,21 @@ function GenerativeModelProtocol(model::M, training_data::Matrix{<:AbstractFloat
         model              = model,
         normalize_data     = normalize_mask,
         context_encoder    = context_encoder,
+        kwargs...
+    )
+end
+
+function GenerativeModelProtocol(
+    model::M, 
+    context_encoder::C,
+    training_data::Matrix{<:AbstractFloat} = zeros(Float32, _input_size(model), 0);
+    kwargs...
+) where {M<:AbstractGenerativeModel,C<:AbstractContextEncoder}
+    
+    return GenerativeModelProtocol(
+        model, 
+        training_data;
+        context_encoder = context_encoder,
         kwargs...
     )
 end

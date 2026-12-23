@@ -551,18 +551,26 @@ function _vae_objective(make_latent_variables, encode_vae, decode_vae, β)
     end
 end
 
-function _train!(protocol::GenerativeModelProtocol, model::VariationalAutoencoder; 
-    β::AbstractFloat = 1.0, print_log::Bool, epochs::Int, print_epochs::Int, 
-    batchsize::Int, shuffle::Bool, shuffle_epochs::Int, optimiser::AbstractRule, 
-    device::MLDataDevices.AbstractDevice, precision::Function)
+function _train!(
+    protocol::GenerativeModelProtocol, 
+    model::VariationalAutoencoder; 
+    β::AbstractFloat = 1.0, 
+    print_log::Bool, 
+    epochs::Int, 
+    print_epochs::Int, 
+    batchsize::Int, 
+    shuffle::Bool, 
+    shuffle_epochs::Int, 
+    optimiser::AbstractRule, 
+    device::MLDataDevices.AbstractDevice, 
+    precision::Function
+)
     
     T = eltype(precision([1.0]))
 
     context_encoder = protocol.context_encoder
     ps = precision(merge(model._ps[], context_encoder._ps[])) |> device
     st = precision(merge(model._st[], context_encoder._st[])) |> device
-    context_encoder._ps[] = (; context_encoder = ps.context_encoder)
-    context_encoder._st[] = (; context_encoder = st.context_encoder)
 
     encoders = model.encoders
     decoders = model.decoders
