@@ -4,12 +4,12 @@ include("utility_utils/tests_base_utils.jl")
     @testset "Constructors Tests" begin
         input_size = 3
 
-        model = GenerativeModelProtocols.NormalizingFlow(input_size)
-        @test isa(model, GenerativeModelProtocols.NormalizingFlow)
+        model = GenerativeModels.NormalizingFlow(input_size)
+        @test isa(model, GenerativeModels.NormalizingFlow)
     end
 
     @testset "Data Normalization" begin
-        model = GenerativeModelProtocols.NormalizingFlow(3)
+        model = GenerativeModels.NormalizingFlow(3)
         test_data_normalization(model)
     end
 
@@ -18,7 +18,7 @@ include("utility_utils/tests_base_utils.jl")
 
         input_size = size(train_data,1)
 
-        model = GenerativeModelProtocols.NormalizingFlow(input_size)
+        model = GenerativeModels.NormalizingFlow(input_size)
         test_train_model(model, train_data)
         test_train_model_no_data(model, input_size)
         test_train_model_reactant(model, train_data)
@@ -35,13 +35,13 @@ include("utility_utils/tests_base_utils.jl")
             Dense(hidden_layer_size => input_size)
         )
 
-        @test_throws Exception GenerativeModelProtocols.NormalizingFlow(; velocity_field = velocity_field)
+        @test_throws Exception GenerativeModels.NormalizingFlow(; velocity_field = velocity_field)
     end
 
     @testset "Make Synthetic Data Test" begin
         input_size = 2
 
-        model = GenerativeModelProtocols.NormalizingFlow(input_size)
+        model = GenerativeModels.NormalizingFlow(input_size)
         test_model_make_synthetic_data(model, input_size)
     end
 
@@ -50,7 +50,7 @@ include("utility_utils/tests_base_utils.jl")
 
         input_size = size(train_data,1)
 
-        model = GenerativeModelProtocols.NormalizingFlow(input_size)
+        model = GenerativeModels.NormalizingFlow(input_size)
         protocol = GenerativeModelProtocol(model, train_data)
 
         @test GenerativeModelProtocols.energy_distance(protocol) != 0.0
@@ -61,7 +61,7 @@ include("utility_utils/tests_base_utils.jl")
     @testset "Encode/Decode Test" begin
         input_size = 3
 
-        model = GenerativeModelProtocols.NormalizingFlow(input_size)
+        model = GenerativeModels.NormalizingFlow(input_size)
         protocol = make_empty_data_prot(model, input_size)
 
         # Vector single call
@@ -91,7 +91,7 @@ include("utility_utils/tests_base_utils.jl")
     @testset "Display Test" begin
         input_size = 3
 
-        model = GenerativeModelProtocols.NormalizingFlow(input_size)
+        model = GenerativeModels.NormalizingFlow(input_size)
         test_model_display_no_data(model, input_size)
         test_model_display(model, input_size)
     end
@@ -101,7 +101,7 @@ include("utility_utils/tests_base_utils.jl")
 
         dummy_test_data = randn(Float32, input_size, 100)
 
-        model = GenerativeModelProtocols.NormalizingFlow(input_size)
+        model = GenerativeModels.NormalizingFlow(input_size)
         randomize_normalizing_flow!(model)
 
         save_path = joinpath(@__DIR__(), "test_nf_model.h5")
@@ -116,7 +116,7 @@ include("utility_utils/tests_base_utils.jl")
 
     @testset "ONNX Exporting Test" begin
         input_size = 3
-        model = GenerativeModelProtocols.NormalizingFlow(input_size)
+        model = GenerativeModels.NormalizingFlow(input_size)
 
         function batch_test(ode_solver)
             t_steps = 25

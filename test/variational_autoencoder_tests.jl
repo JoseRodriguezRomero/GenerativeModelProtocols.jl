@@ -5,11 +5,11 @@ include("utility_utils/tests_base_utils.jl")
         input_size = 3
         latent_dim = 3
 
-        model_1 = GenerativeModelProtocols.VariationalAutoencoder(input_size, latent_dim)
+        model_1 = GenerativeModels.VariationalAutoencoder(input_size, latent_dim)
         randomize_variational_autoencoder!(model_1)
 
-        model_2 = GenerativeModelProtocols.VariationalAutoencoder(model_1.encoders, model_1.decoders)
-        model_3 = GenerativeModelProtocols.VariationalAutoencoder(;
+        model_2 = GenerativeModels.VariationalAutoencoder(model_1.encoders, model_1.decoders)
+        model_3 = GenerativeModels.VariationalAutoencoder(;
             encoders = model_1.encoders,
             decoders = model_1.decoders
         )
@@ -17,9 +17,9 @@ include("utility_utils/tests_base_utils.jl")
         model_2._ps[] = merge(model_2._ps[], model_1._ps[])
         model_3._ps[] = merge(model_3._ps[], model_1._ps[])
 
-        @test isa(model_1, GenerativeModelProtocols.VariationalAutoencoder)
-        @test isa(model_2, GenerativeModelProtocols.VariationalAutoencoder)
-        @test isa(model_3, GenerativeModelProtocols.VariationalAutoencoder)
+        @test isa(model_1, GenerativeModels.VariationalAutoencoder)
+        @test isa(model_2, GenerativeModels.VariationalAutoencoder)
+        @test isa(model_3, GenerativeModels.VariationalAutoencoder)
 
         test_compare_models(model_1, model_2)
         test_compare_models(model_1, model_3)
@@ -27,7 +27,7 @@ include("utility_utils/tests_base_utils.jl")
     end
 
     @testset "Data Normalization" begin
-        model = GenerativeModelProtocols.VariationalAutoencoder(3, 2)
+        model = GenerativeModels.VariationalAutoencoder(3, 2)
         test_data_normalization(model)
     end
 
@@ -38,14 +38,14 @@ include("utility_utils/tests_base_utils.jl")
         latent_dim = 2
         latent_layers = 2
 
-        model = GenerativeModelProtocols.VariationalAutoencoder(input_size, latent_dim, latent_layers)
+        model = GenerativeModels.VariationalAutoencoder(input_size, latent_dim, latent_layers)
         test_train_model(model, train_data; β = 0.1)
         test_train_model_no_data(model, input_size; β = 0.1)
         test_train_model_reactant(model, train_data; β = 0.1)
     end
 
     @testset "Incompatible VariationalAutoencoder Architecture Test" begin
-        VAE = GenerativeModelProtocols.VariationalAutoencoder
+        VAE = GenerativeModels.VariationalAutoencoder
 
         @test !GenerativeModelProtocols.compatible_vae_model(NamedTuple(), NamedTuple())
 
@@ -78,7 +78,7 @@ include("utility_utils/tests_base_utils.jl")
     @testset "Make Synthetic Data Test" begin
         input_size = 3
         latent_dim = 3
-        model = GenerativeModelProtocols.VariationalAutoencoder(input_size, latent_dim)
+        model = GenerativeModels.VariationalAutoencoder(input_size, latent_dim)
         test_model_make_synthetic_data(model, input_size)
     end
 
@@ -89,7 +89,7 @@ include("utility_utils/tests_base_utils.jl")
         latent_dim = 2
         latent_layers = 2
 
-        model = GenerativeModelProtocols.VariationalAutoencoder(input_size, latent_dim, latent_layers)
+        model = GenerativeModels.VariationalAutoencoder(input_size, latent_dim, latent_layers)
         protocol = GenerativeModelProtocol(model, train_data)
 
         @test GenerativeModelProtocols.energy_distance(protocol) != 0.0
@@ -101,7 +101,7 @@ include("utility_utils/tests_base_utils.jl")
         input_size = 3
         latent_dim = 2
         latent_layers = 2
-        model = GenerativeModelProtocols.VariationalAutoencoder(input_size, latent_dim, latent_layers)
+        model = GenerativeModels.VariationalAutoencoder(input_size, latent_dim, latent_layers)
         protocol = make_empty_data_prot(model, input_size)
 
         # Vector single call
@@ -132,7 +132,7 @@ include("utility_utils/tests_base_utils.jl")
         input_size = 3
         latent_dim = 2
         
-        model = GenerativeModelProtocols.VariationalAutoencoder(input_size, latent_dim)
+        model = GenerativeModels.VariationalAutoencoder(input_size, latent_dim)
         test_model_display(model, input_size)
         test_model_display_no_data(model, input_size)
     end
@@ -144,7 +144,7 @@ include("utility_utils/tests_base_utils.jl")
 
         dummy_test_data = randn(Float32, input_size, 100)
 
-        model = GenerativeModelProtocols.VariationalAutoencoder(input_size, latent_dim, latent_layers)
+        model = GenerativeModels.VariationalAutoencoder(input_size, latent_dim, latent_layers)
         randomize_variational_autoencoder!(model)
 
         save_path = joinpath(@__DIR__(), "test_vae_model.h5")
@@ -162,7 +162,7 @@ include("utility_utils/tests_base_utils.jl")
         latent_dim = 2
         latent_layers = 2
 
-        model = GenerativeModelProtocols.VariationalAutoencoder(input_size, latent_dim, latent_layers)
+        model = GenerativeModels.VariationalAutoencoder(input_size, latent_dim, latent_layers)
         test_model_onnx_export("nf.onnx", model)
         test_model_onnx_export("nf_encode.onnx", model, :encode, true)
         test_model_onnx_export("nf_decode.onnx", model, :decode, true)

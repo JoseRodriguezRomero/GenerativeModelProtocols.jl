@@ -5,8 +5,8 @@ include("utility_utils/tests_base_utils.jl")
         k = 15
         input_size = 3
 
-        model_1 = GenerativeModelProtocols.GaussianMixtureModel(input_size, k)
-        model_2 = GenerativeModelProtocols.GaussianMixtureModel(;
+        model_1 = GenerativeModels.GaussianMixtureModel(input_size, k)
+        model_2 = GenerativeModels.GaussianMixtureModel(;
             log_σ²              = model_1.log_σ²,
             μ                   = model_1.μ,
             predictor_network   = model_1.predictor_network,
@@ -15,14 +15,14 @@ include("utility_utils/tests_base_utils.jl")
             _st                 = model_1._st
         )
 
-        @test isa(model_1, GenerativeModelProtocols.GaussianMixtureModel)
-        @test isa(model_2, GenerativeModelProtocols.GaussianMixtureModel)
+        @test isa(model_1, GenerativeModels.GaussianMixtureModel)
+        @test isa(model_2, GenerativeModels.GaussianMixtureModel)
 
         test_compare_models(model_1, model_2)
     end
 
     @testset "Data Normalization" begin
-        model = GenerativeModelProtocols.GaussianMixtureModel(3, 2)
+        model = GenerativeModels.GaussianMixtureModel(3, 2)
         test_data_normalization(model)
     end
 
@@ -32,7 +32,7 @@ include("utility_utils/tests_base_utils.jl")
         k = 15
         input_size = size(train_data,1)
 
-        model = GenerativeModelProtocols.GaussianMixtureModel(input_size, k)
+        model = GenerativeModels.GaussianMixtureModel(input_size, k)
         test_train_model(model, train_data)
         test_train_model_no_data(model, input_size)
         test_train_model_reactant(model, train_data)
@@ -55,7 +55,7 @@ include("utility_utils/tests_base_utils.jl")
         k = 15
         input_dims = 3
 
-        model = GenerativeModelProtocols.GaussianMixtureModel(input_dims, k)
+        model = GenerativeModels.GaussianMixtureModel(input_dims, k)
         test_model_make_synthetic_data(model, input_dims)
         test_model_make_categorical_synthetic_data(model, input_dims)
 
@@ -70,7 +70,7 @@ include("utility_utils/tests_base_utils.jl")
         k = 15
         input_size = size(train_data,1)
 
-        model = GenerativeModelProtocols.GaussianMixtureModel(input_size, k)
+        model = GenerativeModels.GaussianMixtureModel(input_size, k)
         protocol = GenerativeModelProtocol(model, train_data)
 
         @test GenerativeModelProtocols.energy_distance(protocol) != 0.0
@@ -82,7 +82,7 @@ include("utility_utils/tests_base_utils.jl")
         k = 15
         input_size = 3
 
-        model = GenerativeModelProtocols.GaussianMixtureModel(input_size, k)
+        model = GenerativeModels.GaussianMixtureModel(input_size, k)
         test_model_categorize(model, input_size)
     end
 
@@ -90,7 +90,7 @@ include("utility_utils/tests_base_utils.jl")
         k = 15
         input_size = 3
 
-        model = GenerativeModelProtocols.GaussianMixtureModel(input_size, k)
+        model = GenerativeModels.GaussianMixtureModel(input_size, k)
         test_model_display_no_data(model, input_size)
         test_model_display(model, input_size)
     end
@@ -101,7 +101,7 @@ include("utility_utils/tests_base_utils.jl")
 
         dummy_test_data = randn(Float32, input_size, 100)
 
-        model = GenerativeModelProtocols.GaussianMixtureModel(input_size, k)
+        model = GenerativeModels.GaussianMixtureModel(input_size, k)
 
         randomize_chain!(model._ps[].predictor_network)
 
@@ -119,7 +119,7 @@ include("utility_utils/tests_base_utils.jl")
         k = 15
         input_size = 3
 
-        model = GenerativeModelProtocols.GaussianMixtureModel(input_size, k)
+        model = GenerativeModels.GaussianMixtureModel(input_size, k)
         test_model_onnx_export("gmm.onnx", model)
         test_model_onnx_export("gmm_encode.onnx", model, :encode, false)
         test_model_onnx_export("gmm_decode.onnx", model, :decode, false)

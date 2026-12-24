@@ -5,10 +5,10 @@ include("utility_utils/tests_base_utils.jl")
         input_size = 3
         latent_dim = 3
 
-        model_1 = GenerativeModelProtocols.GenerativeAdversarialNetwork(input_size, latent_dim)
+        model_1 = GenerativeModels.GenerativeAdversarialNetwork(input_size, latent_dim)
         randomize_generative_adversarial_network!(model_1)
 
-        model_2 = GenerativeModelProtocols.GenerativeAdversarialNetwork(;
+        model_2 = GenerativeModels.GenerativeAdversarialNetwork(;
             discriminator = model_1.discriminator,
             vae_model     = model_1.vae_model
         )
@@ -16,14 +16,14 @@ include("utility_utils/tests_base_utils.jl")
         model_2._ps_discriminator[] = merge(model_2._ps_discriminator[], model_1._ps_discriminator[])
         model_2.vae_model._ps[] = merge(model_2.vae_model._ps[], model_1.vae_model._ps[])
 
-        @test isa(model_1, GenerativeModelProtocols.GenerativeAdversarialNetwork)
-        @test isa(model_2, GenerativeModelProtocols.GenerativeAdversarialNetwork)
+        @test isa(model_1, GenerativeModels.GenerativeAdversarialNetwork)
+        @test isa(model_2, GenerativeModels.GenerativeAdversarialNetwork)
 
         test_compare_models(model_1, model_2)
     end
 
     @testset "Data Normalization" begin
-        model = GenerativeModelProtocols.GenerativeAdversarialNetwork(3, 2)
+        model = GenerativeModels.GenerativeAdversarialNetwork(3, 2)
         test_data_normalization(model)
     end
 
@@ -33,7 +33,7 @@ include("utility_utils/tests_base_utils.jl")
         input_size = size(train_data,1)
         latent_dim = 2
 
-        model = GenerativeModelProtocols.GenerativeAdversarialNetwork(input_size, latent_dim)
+        model = GenerativeModels.GenerativeAdversarialNetwork(input_size, latent_dim)
         test_train_model(model, train_data; grad_penalty = true, weight_clipping = true)
         test_train_model_no_data(model, input_size; grad_penalty = true, weight_clipping = true)
         test_train_model_reactant(model, train_data; grad_penalty = true, weight_clipping = true)
@@ -43,7 +43,7 @@ include("utility_utils/tests_base_utils.jl")
         # Test incompatible VAE input size
         discriminator = example_critic(1,1) 
         vae_model = example_vae(2,2)
-        @test_throws Exception GenerativeModelProtocols.GenerativeAdversarialNetwork(;
+        @test_throws Exception GenerativeModels.GenerativeAdversarialNetwork(;
             discriminator = discriminator, 
             vae_model     = vae_model
         )
@@ -51,7 +51,7 @@ include("utility_utils/tests_base_utils.jl")
         # Test incompatible discriminator output size
         discriminator = example_critic(2,2) 
         vae_model = example_vae(2,2)
-        @test_throws Exception GenerativeModelProtocols.GenerativeAdversarialNetwork(;
+        @test_throws Exception GenerativeModels.GenerativeAdversarialNetwork(;
             discriminator = discriminator, 
             vae_model     = vae_model
         )
@@ -60,7 +60,7 @@ include("utility_utils/tests_base_utils.jl")
     @testset "Make Synthetic Data Test" begin
         input_size = 3
         latent_dim = 3
-        model = GenerativeModelProtocols.GenerativeAdversarialNetwork(input_size, latent_dim)
+        model = GenerativeModels.GenerativeAdversarialNetwork(input_size, latent_dim)
         test_model_make_synthetic_data(model, input_size)
     end
 
@@ -70,7 +70,7 @@ include("utility_utils/tests_base_utils.jl")
         input_size = size(train_data,1)
         latent_dim = 2
 
-        model = GenerativeModelProtocols.GenerativeAdversarialNetwork(input_size, latent_dim)
+        model = GenerativeModels.GenerativeAdversarialNetwork(input_size, latent_dim)
         protocol = GenerativeModelProtocol(model, train_data)
 
         @test GenerativeModelProtocols.energy_distance(protocol) != 0.0
@@ -81,7 +81,7 @@ include("utility_utils/tests_base_utils.jl")
     @testset "Encode/Decode Test" begin
         input_size = 3
         latent_dim = 2
-        model = GenerativeModelProtocols.GenerativeAdversarialNetwork(input_size, latent_dim)
+        model = GenerativeModels.GenerativeAdversarialNetwork(input_size, latent_dim)
         protocol = make_empty_data_prot(model, input_size)
 
         # Vector single call
@@ -112,7 +112,7 @@ include("utility_utils/tests_base_utils.jl")
         input_size = 3
         latent_dim = 2
         
-        model = GenerativeModelProtocols.GenerativeAdversarialNetwork(input_size, latent_dim)
+        model = GenerativeModels.GenerativeAdversarialNetwork(input_size, latent_dim)
         test_model_display(model, input_size)
         test_model_display_no_data(model, input_size)
     end
@@ -124,7 +124,7 @@ include("utility_utils/tests_base_utils.jl")
 
         dummy_test_data = randn(Float32, input_size, 100)
 
-        model = GenerativeModelProtocols.GenerativeAdversarialNetwork(input_size, latent_dim, latent_layers)
+        model = GenerativeModels.GenerativeAdversarialNetwork(input_size, latent_dim, latent_layers)
         randomize_generative_adversarial_network!(model)
 
         save_path = joinpath(@__DIR__(), "test_gan_model.h5")
@@ -142,7 +142,7 @@ include("utility_utils/tests_base_utils.jl")
         latent_dim = 2
         latent_layers = 2
 
-        model = GenerativeModelProtocols.GenerativeAdversarialNetwork(input_size, latent_dim, latent_layers)
+        model = GenerativeModels.GenerativeAdversarialNetwork(input_size, latent_dim, latent_layers)
         test_model_onnx_export("gan.onnx", model)
         test_model_onnx_export("gan_encode.onnx", model, :encode, true)
         test_model_onnx_export("gan_decode.onnx", model, :decode, true)

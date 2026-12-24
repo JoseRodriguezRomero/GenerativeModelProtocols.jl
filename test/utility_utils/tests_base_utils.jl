@@ -377,7 +377,7 @@ function test_compare_tabular_denoiser(denoiser_a::GenerativeModelProtocols.Tabu
     @test abs(denoiser_a.max_period - denoiser_b.max_period) < ϵ
 end
 
-function test_compare_models(model_a::GenerativeModelProtocols.DiffusionModel, model_b::GenerativeModelProtocols.DiffusionModel)
+function test_compare_models(model_a::GenerativeModels.DiffusionModel, model_b::GenerativeModels.DiffusionModel)
     ϵ = 1.0E-9
 
     @test maximum(collect(model_a.β) - collect(model_b.β)) < ϵ
@@ -392,12 +392,12 @@ function randomize_tabular_denoiser!(denoiser::GenerativeModelProtocols.TabularD
     randomize_layer!(denoiser._ps[].output_projection)
 end
 
-function randomize_diffusion_model!(model::GenerativeModelProtocols.DiffusionModel)
+function randomize_diffusion_model!(model::GenerativeModels.DiffusionModel)
     randomize_tabular_denoiser!(model.denoiser_model)
 end
 
 # GaussianMixtureModel Utils
-function test_compare_models(model_a::GenerativeModelProtocols.GaussianMixtureModel, model_b::GenerativeModelProtocols.GaussianMixtureModel)
+function test_compare_models(model_a::GenerativeModels.GaussianMixtureModel, model_b::GenerativeModels.GaussianMixtureModel)
     ϵ = 1.0E-8
     
     @test maximum(abs.(model_a.log_σ² - model_b.log_σ²)) < ϵ
@@ -446,12 +446,12 @@ function example_gmm(k::Int, input_size::Int;
 end
 
 # VariationalAutoencoder Utils
-function test_compare_models(model_a::GenerativeModelProtocols.VariationalAutoencoder, model_b::GenerativeModelProtocols.VariationalAutoencoder)
+function test_compare_models(model_a::GenerativeModels.VariationalAutoencoder, model_b::GenerativeModels.VariationalAutoencoder)
     @test compare_tuple_chains(model_a._ps[].encoders, model_b._ps[].encoders)
     @test compare_tuple_chains(model_a._ps[].decoders, model_b._ps[].decoders)
 end
 
-function randomize_variational_autoencoder!(model::GenerativeModelProtocols.VariationalAutoencoder)
+function randomize_variational_autoencoder!(model::GenerativeModels.VariationalAutoencoder)
     randomize_chains!(model._ps[].encoders)
     randomize_chains!(model._ps[].decoders)
 end
@@ -487,13 +487,13 @@ function example_decoder(num_inputs::Int, latent_dim::Int, latent_layers::Int; h
 end
 
 # GenerativeAdversarialNetwork Utils
-function test_compare_models(model_a::GenerativeModelProtocols.GenerativeAdversarialNetwork, model_b::GenerativeModelProtocols.GenerativeAdversarialNetwork)
+function test_compare_models(model_a::GenerativeModels.GenerativeAdversarialNetwork, model_b::GenerativeModels.GenerativeAdversarialNetwork)
     @test compare_chains(model_a._ps_discriminator[].discriminator, model_b._ps_discriminator[].discriminator)
     @test compare_tuple_chains(model_a.vae_model._ps[].encoders, model_b.vae_model._ps[].encoders)
     @test compare_tuple_chains(model_a.vae_model._ps[].decoders, model_b.vae_model._ps[].decoders)
 end
 
-function randomize_generative_adversarial_network!(model::GenerativeModelProtocols.GenerativeAdversarialNetwork)
+function randomize_generative_adversarial_network!(model::GenerativeModels.GenerativeAdversarialNetwork)
     randomize_chain!(model._ps_discriminator[].discriminator)
     randomize_chains!(model.vae_model._ps[].encoders)
     randomize_chains!(model.vae_model._ps[].decoders)
@@ -526,7 +526,7 @@ function example_vae(num_inputs::Int, latent_dim::Int; hidden_layer_size::Int = 
         activation_function = activation_function
     )
 
-    return GenerativeModelProtocols.VariationalAutoencoder((encoder,), (decoder,))
+    return GenerativeModels.VariationalAutoencoder((encoder,), (decoder,))
 end
 
 function example_critic(num_inputs::Int, output_size::Int = 1; hidden_layer_size::Int = 32, activation_function::Function = relu)
@@ -538,10 +538,10 @@ function example_critic(num_inputs::Int, output_size::Int = 1; hidden_layer_size
 end
 
 # NormalizingFlow Utils
-function randomize_normalizing_flow!(model::GenerativeModelProtocols.NormalizingFlow)
+function randomize_normalizing_flow!(model::GenerativeModels.NormalizingFlow)
     randomize_chain!(model._ps[].velocity_field)
 end
 
-function test_compare_models(model_a::GenerativeModelProtocols.NormalizingFlow, model_b::GenerativeModelProtocols.NormalizingFlow)
+function test_compare_models(model_a::GenerativeModels.NormalizingFlow, model_b::GenerativeModels.NormalizingFlow)
     @test compare_chains(model_a._ps[].velocity_field, model_b._ps[].velocity_field)
 end
