@@ -1,8 +1,9 @@
-function GenerativeModelProtocols.load_tabular_denoiser_parameters(file::FileIO.File{FileIO.DataFormat{:HDF5},String};
-    main_group_name::String = GenerativeModelProtocols.@default_main_group_name,
+function GenerativeModelProtocols.load_tabular_denoiser_parameters(
+    file::FileIO.File{FileIO.DataFormat{:HDF5},String};
+    main_group_name::String             = GenerativeModelProtocols.@default_main_group_name,
     generative_model_group_name::String = GenerativeModelProtocols.@default_generative_model_group_name,
-    tabular_denoiser_group_name::String = GenerativeModelProtocols.@default_tabular_denoiser_group_name)
-    
+    tabular_denoiser_group_name::String = GenerativeModelProtocols.@default_tabular_denoiser_group_name
+)    
     HDF5.h5open(file.filename, "r") do file
         generative_model_parameters_group = file[main_group_name][generative_model_group_name]
         tabular_denoiser_group = generative_model_parameters_group[tabular_denoiser_group_name]
@@ -42,12 +43,13 @@ function GenerativeModelProtocols.load_tabular_denoiser_parameters(file::FileIO.
     end
 end
 
-function GenerativeModelProtocols._save_model(file::FileIO.File{FileIO.DataFormat{:HDF5},String}, 
+function GenerativeModelProtocols._save_model(
+    file::FileIO.File{FileIO.DataFormat{:HDF5},String}, 
     model::GenerativeModelProtocols.TabularDenoiser;
-    main_group_name::String = GenerativeModelProtocols.@default_main_group_name,
+    main_group_name::String             = GenerativeModelProtocols.@default_main_group_name,
     generative_model_group_name::String = GenerativeModelProtocols.@default_generative_model_group_name,
-    tabular_denoiser_group_name::String = GenerativeModelProtocols.@default_tabular_denoiser_group_name)
-
+    tabular_denoiser_group_name::String = GenerativeModelProtocols.@default_tabular_denoiser_group_name
+)
     HDF5.h5open(file.filename, "r+") do file
         main_group = file[main_group_name]
         generative_model_group = main_group[generative_model_group_name]

@@ -5,6 +5,8 @@ using Lux
 import GenerativeModelProtocols
 import FileIO, HDF5
 
+GenerativeModels = GenerativeModelProtocols.GenerativeModels
+
 macro file_format_version()
     return "0.1.0"
 end

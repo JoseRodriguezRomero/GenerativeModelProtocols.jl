@@ -1,7 +1,8 @@
-function GenerativeModelProtocols.load_variational_autoencoder_parameters(file::FileIO.File{FileIO.DataFormat{:HDF5},String};
-    main_group_name::String = GenerativeModelProtocols.@default_main_group_name,
-    generative_model_group_name::String = GenerativeModelProtocols.@default_generative_model_group_name)
-
+function GenerativeModels.load_variational_autoencoder_parameters(
+    file::FileIO.File{FileIO.DataFormat{:HDF5},String};
+    main_group_name::String             = GenerativeModelProtocols.@default_main_group_name,
+    generative_model_group_name::String = GenerativeModelProtocols.@default_generative_model_group_name
+)
     HDF5.h5open(file.filename, "r") do file
         encoder_group = file[main_group_name][generative_model_group_name]["encoders"]
         decoder_group = file[main_group_name][generative_model_group_name]["decoders"]
@@ -30,7 +31,7 @@ function GenerativeModelProtocols.load_variational_autoencoder_parameters(file::
             decoders_ps[i] = decoder_ps
         end
 
-        vae_model = GenerativeModelProtocols.VariationalAutoencoder(Tuple(encoders), Tuple(decoders))
+        vae_model = GenerativeModels.VariationalAutoencoder(Tuple(encoders), Tuple(decoders))
 
         encoders_ps = NamedTuple{keys(vae_model._ps[].encoders)}(Tuple(encoders_ps))
         decoders_ps = NamedTuple{keys(vae_model._ps[].decoders)}(Tuple(decoders_ps))
@@ -44,11 +45,12 @@ function GenerativeModelProtocols.load_variational_autoencoder_parameters(file::
     end
 end
 
-function GenerativeModelProtocols._save_model(file::FileIO.File{FileIO.DataFormat{:HDF5},String}, 
-    model::GenerativeModelProtocols.VariationalAutoencoder;
-    main_group_name::String = GenerativeModelProtocols.@default_main_group_name,
-    generative_model_group_name::String = GenerativeModelProtocols.@default_generative_model_group_name)
-    
+function GenerativeModelProtocols._save_model(
+    file::FileIO.File{FileIO.DataFormat{:HDF5},String}, 
+    model::GenerativeModels.VariationalAutoencoder;
+    main_group_name::String             = GenerativeModelProtocols.@default_main_group_name,
+    generative_model_group_name::String = GenerativeModelProtocols.@default_generative_model_group_name
+)    
     HDF5.h5open(file.filename, "w") do file
         main_group = HDF5.create_group(file, main_group_name)
         generative_model_group = HDF5.create_group(main_group, generative_model_group_name)
