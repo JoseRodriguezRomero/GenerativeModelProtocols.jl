@@ -3,6 +3,8 @@ module GenerativeModelProtocolsFileIOExt
 import GenerativeModelProtocols
 import FileIO
 
+GenerativeModels = GenerativeModelProtocols.GenerativeModels
+
 function GenerativeModelProtocols._save_metadata(file_name::String;
     main_group_name::String = GenerativeModelProtocols.@default_main_group_name,
     metadata_group_name::String = GenerativeModelProtocols.@default_metadata_group_name,

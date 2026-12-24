@@ -80,12 +80,12 @@ struct GenerativeModelProtocol{M<:AbstractGenerativeModel, C<:AbstractContextEnc
     normalize_data::Tuple{Vararg{Bool}}
 
     function GenerativeModelProtocol(
-    model::M,
-    context_encoder::C,
-    training_data::Matrix{F},
-    mean_training_data::Tuple{Vararg{F}},
-    var_training_data::Tuple{Vararg{F}},
-    normalize_data::Union{Bool,Tuple{Vararg{Bool}}},
+        model::M,
+        context_encoder::C,
+        training_data::Matrix{F},
+        mean_training_data::Tuple{Vararg{F}},
+        var_training_data::Tuple{Vararg{F}},
+        normalize_data::Union{Bool,Tuple{Vararg{Bool}}},
     ) where {M<:AbstractGenerativeModel, C<:AbstractContextEncoder, F<:AbstractFloat}
 
         feature_count = isempty(training_data) ? length(mean_training_data) : (size(training_data, 1) - _input_size(context_encoder))
@@ -136,10 +136,10 @@ training parameters, optimiser and compute device.
 """
 function GenerativeModelProtocol(
     model::M, 
-    training_data::Matrix{<:AbstractFloat} = zeros(Float32, _input_size(model), 0);
+    training_data::Matrix{<:AbstractFloat}                            = zeros(Float32, _input_size(model), 0);
     normalize_data::Union{Bool,Tuple{Vararg{Bool}},DataNormalization} = hybrid_normalization,
-    hybrid_normalization_threshold::AbstractFloat = 1.0E-6,
-    context_encoder::C = EncoderIdentity(size(training_data,1) - _conditioned_variables(model)),
+    hybrid_normalization_threshold::AbstractFloat                     = 1.0E-6,
+    context_encoder::C                                                = EncoderIdentity(size(training_data,1) - _conditioned_variables(model)),
     kwargs...
 ) where {M<:AbstractGenerativeModel,C<:AbstractContextEncoder}
 
