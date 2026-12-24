@@ -3,12 +3,35 @@ module GenerativeModels
 using GenerativeModelProtocols
 using DocStringExtensions
 using Optimisers
+using StatsBase
+using MLUtils
+using Random
 using Lux
 
 using Compat: @compat
 
 import Lux
 import Enzyme
+
+import GenerativeModelProtocols: input_size
+import GenerativeModelProtocols: output_size
+import GenerativeModelProtocols: latent_size
+
+import GenerativeModelProtocols: _train!
+import GenerativeModelProtocols: _precision
+import GenerativeModelProtocols: _sample
+import GenerativeModelProtocols: _encode
+import GenerativeModelProtocols: _decode
+import GenerativeModelProtocols: _input_size
+import GenerativeModelProtocols: _output_size
+import GenerativeModelProtocols: _latent_size
+import GenerativeModelProtocols: _categorize
+import GenerativeModelProtocols: _print_chains
+import GenerativeModelProtocols: _print_layers
+import GenerativeModelProtocols: load_data
+import GenerativeModelProtocols: _initial_step
+import GenerativeModelProtocols: _train_step_device_dispatch
+import GenerativeModelProtocols: _print_trace_iter
 
 macro tabular_denoiser_default_max_period()
     return GenerativeModelProtocols.@tabular_denoiser_default_max_period()
@@ -28,6 +51,18 @@ end
 
 macro default_print_padding()
     return GenerativeModelProtocols.@default_print_padding()
+end
+
+function input_size(model::AbstractGenerativeModel)
+    return _input_size(model)
+end
+
+function output_size(model::AbstractGenerativeModel)
+    return _output_size(model)
+end
+
+function latent_size(model::AbstractGenerativeModel)
+    return _latent_size(model)
 end
 
 # Generative models

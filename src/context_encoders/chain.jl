@@ -38,15 +38,15 @@ function Chain(
     output_size::Int;
     hidden_layers::Int            = 5,
     hidden_layer_size::Int        = 32,
-    activation_function::Function = swish
+    activation_function::Function = Lux.swish
 )
     chain = Lux.Chain((
-        Dense(input_size => hidden_layer_size, activation_function),
+        Lux.Dense(input_size => hidden_layer_size, activation_function),
         ntuple(
-            _ -> Dense(hidden_layer_size => hidden_layer_size, activation_function),
+            _ -> Lux.Dense(hidden_layer_size => hidden_layer_size, activation_function),
             hidden_layers - 1,
         )...,
-        Dense(hidden_layer_size => output_size),
+        Lux.Dense(hidden_layer_size => output_size),
     ))
 
     return Chain(chain)

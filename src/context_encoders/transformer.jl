@@ -39,10 +39,12 @@ end
 
 @compat public Transformer
 
-function Transformer(input_dim::Int, output_dim::Int; 
+function Transformer(
+    input_dim::Int, 
+    output_dim::Int; 
     d_model::Int = 32, 
     n_heads::Int = 4, 
-    d_ff::Int = 64, 
+    d_ff::Int    = 64, 
     seq_len::Int = 8
 )
     if !compatible_transformer(d_model, n_heads, seq_len, output_dim)
@@ -51,7 +53,7 @@ function Transformer(input_dim::Int, output_dim::Int;
     end
 
     model = Chain(
-        Dense(input_dim => d_model),
+        Lux.Dense(input_dim => d_model),
         SkipConnection(
             Chain(
                 x -> (x, x, x),
@@ -63,14 +65,14 @@ function Transformer(input_dim::Int, output_dim::Int;
         LayerNorm((d_model, 1)),
         SkipConnection(
             Chain(
-                Dense(d_model => d_ff, gelu),
-                Dense(d_ff => d_model)
+                Lux.Dense(d_model => d_ff, Lux.gelu),
+                Lux.Dense(d_ff => d_model)
             ),
             +
         ),
         LayerNorm((d_model, 1)),
         FlattenLayer(),
-        Dense(d_model * seq_len => output_dim)
+        Lux.Dense(d_model * seq_len => output_dim)
     )
 
     return Transformer(; seq_len = seq_len, model = model)

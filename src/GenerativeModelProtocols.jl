@@ -28,6 +28,7 @@ export
     encode, 
     decode, 
     input_size, 
+    output_size,
     latent_size
 
 abstract type AbstractContextEncoder end
@@ -88,13 +89,13 @@ struct GenerativeModelProtocol{M<:AbstractGenerativeModel, C<:AbstractContextEnc
         normalize_data::Union{Bool,Tuple{Vararg{Bool}}},
     ) where {M<:AbstractGenerativeModel, C<:AbstractContextEncoder, F<:AbstractFloat}
 
-        feature_count = isempty(training_data) ? length(mean_training_data) : (size(training_data, 1) - _input_size(context_encoder))
+        feature_count = isempty(training_data) ? length(mean_training_data) : (size(training_data, 1) - input_size(context_encoder))
         if normalize_data isa Bool
             normalize_mask = ntuple(_ -> normalize_data, feature_count)
         elseif isempty(training_data)
             normalize_mask = normalize_data
         else
-            context_count = _input_size(context_encoder)
+            context_count = input_size(context_encoder)
             normalize_mask = ntuple(i -> normalize_data[context_count + i], feature_count)
         end
 
@@ -105,10 +106,10 @@ end
 function GenerativeModelProtocol(;
     model::M,
     context_encoder::C,
-    training_data::Matrix{F}                        = zeros(Float32, _input_size(model), 0),
-    mean_training_data::Tuple{Vararg{F}}            = ntuple(_ -> zero(Float32), _input_size(model)),
-    var_training_data::Tuple{Vararg{F}}             = ntuple(_ -> one(Float32), _input_size(model)),
-    normalize_data::Union{Bool,Tuple{Vararg{Bool}}} = ntuple(_ -> true, _input_size(model))
+    training_data::Matrix{F}                        = zeros(Float32, input_size(model), 0),
+    mean_training_data::Tuple{Vararg{F}}            = ntuple(_ -> zero(Float32), input_size(model)),
+    var_training_data::Tuple{Vararg{F}}             = ntuple(_ -> one(Float32), input_size(model)),
+    normalize_data::Union{Bool,Tuple{Vararg{Bool}}} = ntuple(_ -> true, input_size(model))
 ) where {M<:AbstractGenerativeModel, C<:AbstractContextEncoder, F<:AbstractFloat}
     return GenerativeModelProtocol(model, context_encoder, training_data, mean_training_data, var_training_data, normalize_data)
 end
@@ -136,7 +137,7 @@ training parameters, optimiser and compute device.
 """
 function GenerativeModelProtocol(
     model::M, 
-    training_data::Matrix{<:AbstractFloat}                            = zeros(Float32, _input_size(model), 0);
+    training_data::Matrix{<:AbstractFloat}                            = zeros(Float32, input_size(model), 0);
     normalize_data::Union{Bool,Tuple{Vararg{Bool}},DataNormalization} = hybrid_normalization,
     hybrid_normalization_threshold::AbstractFloat                     = 1.0E-6,
     context_encoder::C                                                = EncoderIdentity(size(training_data,1) - _conditioned_variables(model)),
@@ -146,7 +147,7 @@ function GenerativeModelProtocol(
     copy_training_data = deepcopy(training_data)
 
     if isempty(copy_training_data)
-        copy_training_data = zeros(Float32, _input_size(model), 0)
+        copy_training_data = zeros(Float32, input_size(model), 0)
     end
 
     mean_training_data = vec(mean(copy_training_data, dims = 2))
@@ -167,7 +168,7 @@ function GenerativeModelProtocol(
         length(normalize_mask) == size(copy_training_data, 1) || throw(ArgumentError("normalize_data must have one value per data feature"))
     end
 
-    context_count = _input_size(context_encoder)
+    context_count = input_size(context_encoder)
     for i in (context_count + 1):size(copy_training_data, 1)
         if normalize_mask[i]
             copy_training_data[i, :] .= (copy_training_data[i, :] .- mean_training_data[i]) ./ sqrt(var_training_data[i])
@@ -188,7 +189,7 @@ end
 function GenerativeModelProtocol(
     model::M, 
     context_encoder::C,
-    training_data::Matrix{<:AbstractFloat} = zeros(Float32, _input_size(model), 0);
+    training_data::Matrix{<:AbstractFloat} = zeros(Float32, input_size(model), 0);
     kwargs...
 ) where {M<:AbstractGenerativeModel,C<:AbstractContextEncoder}
     
@@ -333,6 +334,15 @@ function GenerativeModelProtocol(saved_protocol::String, training_data::Matrix{<
         normalize_data     = loaded_protocol.normalize_data
     )
 end
+
+function _train! end
+function _input_size end
+function _output_size end
+function _latent_size end
+function _sample end
+function _encode end
+function _decode end
+function _categorize end
 
 macro _train!(protocol, model, print_log, epochs, print_epochs, batchsize, shuffle, shuffle_epochs, optimiser, device, precision, kwargs...)
     :(_train!($(esc(protocol)), $(esc(model));
@@ -765,6 +775,18 @@ Returns the dimension size of an input vector.
 """
 function input_size(protocol::GenerativeModelProtocol)::Int
     return _input_size(protocol.model)
+end
+
+"""
+    output_size(protocol::GenerativeModelProtocol) -> Int
+
+Returns the dimension size of an output vector.
+
+# Arguments
+ - `protocol::GenerativeModelProtocol`: The generative model protocol to use.
+"""
+function output_size(protocol::GenerativeModelProtocol)::Int
+    return _output_size(protocol.model)
 end
 
 """

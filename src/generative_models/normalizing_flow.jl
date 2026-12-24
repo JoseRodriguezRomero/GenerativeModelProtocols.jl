@@ -150,7 +150,7 @@ function _train!(
     ps = precision(merge(model._ps[], context_encoder._ps[])) |> device
     st = precision(merge(model._st[], context_encoder._st[])) |> device
 
-    n_cond_vars = _input_size(context_encoder)
+    n_cond_vars = input_size(context_encoder)
     y_training = protocol.training_data[1:n_cond_vars,:]
     x_training = protocol.training_data[(n_cond_vars+1):end,:]
 
@@ -181,7 +181,7 @@ function _train!(
             xₜ = (one(eltype(x₁)) .- t) .* x₀ .+ t .* x₁
             vₜ = x₁ .- x₀
 
-            y_encoded = _eval(context_encoder, y, p, s)
+            y_encoded = ContextEncoders._eval(context_encoder, y, p, s)
             vcat_buffer = precision(vcat(y_encoded, xₜ, t))
 
             ps_vf = p.model.velocity_field

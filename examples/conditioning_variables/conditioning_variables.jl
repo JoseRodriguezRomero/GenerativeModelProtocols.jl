@@ -19,24 +19,20 @@ function make_data(num_samples)
     x = (a .* cos_d - b .* sin_d) .+ x_noise
     y = (a .* sin_d + b .* cos_d) .+ y_noise
     
-    return l, d, x, y
+    return collect(transpose(hcat(l, d, x, y)))
 end
 
 function get_protocol(num_samples::Int)
-    l_train, d_train, x_train, y_train = make_data(num_samples)
-    train_data = collect(transpose(hcat(l_train, d_train, x_train, y_train)))
+    training_data = make_data(num_samples)
+    context_encoder = ContextEncoders.Chain(2, 1)
+    generative_model = GenerativeModels.NormalizingFlow(2; conditioning_dim = 1)
 
-    context_encoder = ContextEncoders.Chain(2, 2)
-    model = GenerativeModelProtocols.NormalizingFlow(2; conditioning_dim = 2)
-    protocol = GenerativeModelProtocol(model, context_encoder, train_data)
-
-    return protocol
+    return GenerativeModelProtocol(generative_model, context_encoder, training_data)
 end
 
 protocol = get_protocol(75000)
 
 train!(protocol;
-#    β         = 0.1,
    batchsize = 512,
    epochs    = 3500,
    optimiser = Adam(; eta = 1.0E-3, beta = (0.95,0.999)),
