@@ -9,7 +9,7 @@ function _normalizing_flow_ode_solve(y::AbstractArray, x₀::AbstractArray, tspa
 
     ps = model._ps[].model.velocity_field
     st = model._st[].model.velocity_field
-    velocity_field(x) = first(model.velocity_field(x, ps, st))
+    velocity_field(yx) = first(model.velocity_field(yx, ps, st))
 
     function _ode_problem!(du, u, _, t)
         t_vec = fill(t, 1, size(u, 2))

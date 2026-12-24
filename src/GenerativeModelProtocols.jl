@@ -14,10 +14,14 @@ using DocStringExtensions
 using Compat: @compat
 
 export 
+    # submodules
+    ContextEncoders,
+    GenerativeModels,
     # types
-    GenerativeModelProtocol, 
-    AbstractGenerativeModel, 
     AbstractContextEncoder,
+    AbstractGenerativeModel,
+    AbstractCategoricalGenerativeModel,
+    GenerativeModelProtocol,
     # methods
     train!, 
     categorize, 
@@ -135,7 +139,7 @@ function GenerativeModelProtocol(
     training_data::Matrix{<:AbstractFloat} = zeros(Float32, _input_size(model), 0);
     normalize_data::Union{Bool,Tuple{Vararg{Bool}},DataNormalization} = hybrid_normalization,
     hybrid_normalization_threshold::AbstractFloat = 1.0E-6,
-    context_encoder::C = Identity(size(training_data,1) - _conditioned_variables(model)),
+    context_encoder::C = EncoderIdentity(size(training_data,1) - _conditioned_variables(model)),
     kwargs...
 ) where {M<:AbstractGenerativeModel,C<:AbstractContextEncoder}
 
@@ -776,15 +780,15 @@ function latent_size(protocol::GenerativeModelProtocol)::Int
 end
 
 """
-    conditioning_variables(protocol::GenerativeModelProtocol) -> Int
+    conditioning_dim(protocol::GenerativeModelProtocol) -> Int
 
 Returns the number of conditioning input variables of the model.
 
 # Arguments
  - `protocol::GenerativeModelProtocol`: The generative model protocol to use.
 """
-function conditioning_variables(protocol::GenerativeModelProtocol)::Int
-    return _conditioning_variables(protocol.model)
+function conditioning_dim(protocol::GenerativeModelProtocol)::Int
+    return _conditioning_dim(protocol.model)
 end
 
 """

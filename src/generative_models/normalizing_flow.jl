@@ -80,11 +80,11 @@ function NormalizingFlow(
     hidden_layers::Int            = 5, 
     hidden_layer_size::Int        = 32, 
     activation_function::Function = @_nf_default_activation_function,
-    conditioning_variables        = 0
+    conditioning_dim              = 0
 )
     velocity_field = default_velocity_field(
         input_size,
-        conditioning_variables,
+        conditioning_dim,
         hidden_layers, 
         hidden_layer_size, 
         activation_function
@@ -121,7 +121,7 @@ function _default_optimiser(::NormalizingFlow)
 end
 
 function Base.display(model::NormalizingFlow)
-    print_padding = @_default_print_padding
+    print_padding = @default_print_padding
     println("$(Base.typename(typeof(model)).wrapper):")
     println("velocity_field: ")
     _print_chains(model.velocity_field, print_padding)

@@ -1,3 +1,5 @@
+TabularDenoiser = GenerativeModelProtocols.TabularDenoiser
+
 macro _dm_default_activation_function()
     return swish
 end
@@ -48,7 +50,8 @@ DiffusionModel{LayerNames}(args...; kwargs...) where LayerNames = DiffusionModel
         hidden_layers::Int = 5,
         hidden_layer_size::Int = 32,
         activation_function::Function = swish,
-        max_period::AbstractFloat = @tabular_denoiser_default_max_period)
+        max_period::AbstractFloat = @tabular_denoiser_default_max_period
+    )
 
 Convenience constructor to create a `GenerativeModelProtocols.DiffusionModel`.
 
@@ -65,13 +68,15 @@ A default `denoiser_model` is created based on `num_inputs`.
  - `activation_function::Function`: The activation function to use.
  - `max_period::AbstractFloat`: The maximum period for the time embedding.
 """
-function DiffusionModel(num_inputs::Int, β::Tuple{Vararg{AbstractFloat}};
+function DiffusionModel(
+    num_inputs::Int, 
+    β::Tuple{Vararg{AbstractFloat}};
     res_net_layers::Int = 3,
     hidden_layers::Int = 5,
     hidden_layer_size::Int = 32,
     activation_function::Function = swish,
-    max_period::AbstractFloat = @tabular_denoiser_default_max_period)
-
+    max_period::AbstractFloat = @tabular_denoiser_default_max_period
+)
     T = length(β)
     denoiser_model = TabularDenoiser(num_inputs;
         T                      = T,
@@ -90,13 +95,16 @@ end
 
 """
     GenerativeModelProtocols.DiffusionModel(
-        T::Int, β_start::FP, β_end::FP, denoiser_model::TabularDenoiser{LayerNames};
+        T::Int, 
+        β_start::FP, 
+        β_end::FP, 
+        denoiser_model::TabularDenoiser{LayerNames};
         res_net_layers::Int = 3,
         hidden_layers::Int = 5,
         hidden_layer_size::Int = 32,
         activation_function::Function = swish,
-        max_period::AbstractFloat = @tabular_denoiser_default_max_period)
-        where {LayerNames, FP<:AbstractFloat}
+        max_period::AbstractFloat = @tabular_denoiser_default_max_period
+    ) where {LayerNames, FP<:AbstractFloat}
 
 Convenience constructor to create a `GenerativeModelProtocols.DiffusionModel`.
 
@@ -116,7 +124,12 @@ This constructor initializes `β` with
  - `activation_function::Function`: The activation function to use.
  - `max_period::AbstractFloat`: The maximum period for the time embedding.
 """
-function DiffusionModel(T::Int, β_start::FP, β_end::FP, denoiser_model::TabularDenoiser{LayerNames}) where {LayerNames, FP<:AbstractFloat}
+function DiffusionModel(
+    T::Int, 
+    β_start::FP, 
+    β_end::FP, 
+    denoiser_model::TabularDenoiser{LayerNames}
+) where {LayerNames, FP<:AbstractFloat}
     return DiffusionModel(Tuple(collect(range(β_start, β_end, length=T))), denoiser_model)
 end
 
@@ -127,8 +140,8 @@ end
         hidden_layers::Int = 5,
         hidden_layer_size::Int = 32,
         activation_function::Function = swish,
-        max_period::AbstractFloat = @tabular_denoiser_default_max_period)
-        where {FP<:AbstractFloat}
+        max_period::AbstractFloat = @tabular_denoiser_default_max_period
+    ) where {FP<:AbstractFloat}
 
 Convenience constructor to create a `GenerativeModelProtocols.DiffusionModel`.
 
@@ -148,13 +161,17 @@ initializes `β` with `collect(range(β_start, β_end, length=T))`.
  - `activation_function::Function`: The activation function to use.
  - `max_period::AbstractFloat`: The maximum period for the time embedding.
 """
-function DiffusionModel(num_inputs::Int, T::Int = 5, β_start::FP = 1.0E-4, β_end::FP = 0.02;
+function DiffusionModel(
+    num_inputs::Int, 
+    T::Int = 5, 
+    β_start::FP = 1.0E-4, 
+    β_end::FP = 0.02;
     res_net_layers::Int = 3,
     hidden_layers::Int = 5,
     hidden_layer_size::Int = 32,
     activation_function::Function = swish,
-    max_period::AbstractFloat = @tabular_denoiser_default_max_period) where {FP<:AbstractFloat}
-
+    max_period::AbstractFloat = @tabular_denoiser_default_max_period
+) where {FP<:AbstractFloat}
     denoiser_model = TabularDenoiser(num_inputs;
         T                      = T,
         res_net_layers         = res_net_layers,

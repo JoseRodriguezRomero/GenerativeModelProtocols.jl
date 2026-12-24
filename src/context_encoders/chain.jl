@@ -1,9 +1,9 @@
-struct ContextChain{M <: Lux.AbstractLuxLayer, P <: NamedTuple, S <: NamedTuple} <: AbstractContextEncoder
+struct Chain{M <: Lux.AbstractLuxLayer, P <: NamedTuple, S <: NamedTuple} <: AbstractContextEncoder
     chain::M
     _ps::Base.RefValue{P}
     _st::Base.RefValue{S}
 
-    function ContextChain(
+    function Chain(
         chain::M,
         _ps::Base.RefValue{P},
         _st::Base.RefValue{S},
@@ -23,17 +23,17 @@ struct ContextChain{M <: Lux.AbstractLuxLayer, P <: NamedTuple, S <: NamedTuple}
     end
 end
 
-@compat public ContextChain
+@compat public Chain
 
-function ContextChain(
+function Chain(
     chain::Lux.AbstractLuxLayer; 
     _ps = Ref(NamedTuple()), 
     _st = Ref(NamedTuple()))
 
-    return ContextChain(chain, _ps, _st)
+    return Chain(chain, _ps, _st)
 end
 
-function ContextChain(
+function Chain(
     input_size::Int,
     output_size::Int;
     hidden_layers::Int            = 5,
@@ -49,7 +49,7 @@ function ContextChain(
         Dense(hidden_layer_size => output_size),
     ))
 
-    return ContextChain(chain)
+    return Chain(chain)
 end
 
 function _apply_context_encoder_chain(
@@ -61,11 +61,11 @@ function _apply_context_encoder_chain(
     Lux.apply(layer.val, x, ps, st)
 end
 
-_input_size(context_encoder::ContextChain) = first(values(context_encoder.chain.layers)).in_dims
-_output_size(context_encoder::ContextChain) = last(values(context_encoder.chain.layers)).out_dims
+_input_size(context_encoder::Chain) = first(values(context_encoder.chain.layers)).in_dims
+_output_size(context_encoder::Chain) = last(values(context_encoder.chain.layers)).out_dims
 
 function _eval(
-    context_encoder::ContextChain,
+    context_encoder::Chain,
     y::AbstractMatrix,
     ps::NamedTuple,
     st::NamedTuple,
@@ -80,6 +80,6 @@ function _eval(
     return out
 end
 
-function _eval(context_encoder::ContextChain, y::AbstractMatrix)::AbstractMatrix
+function _eval(context_encoder::Chain, y::AbstractMatrix)::AbstractMatrix
     return _eval(context_encoder, y, context_encoder._ps[], context_encoder._st[])
 end

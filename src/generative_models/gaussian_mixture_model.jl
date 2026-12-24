@@ -166,7 +166,7 @@ function _default_optimiser(::GaussianMixtureModel)
 end
 
 function Base.display(model::GaussianMixtureModel)
-    print_padding = @_default_print_padding
+    print_padding = @default_print_padding
     println("$(summary(model)):")
     println("μ      = $(summary(model.μ))")
     println("log_σ² = $(summary(model.log_σ²))")

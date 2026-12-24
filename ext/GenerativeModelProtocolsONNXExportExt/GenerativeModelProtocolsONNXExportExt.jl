@@ -5,6 +5,7 @@ import ONNXExport
 import MLUtils
 import Lux
 
+GenerativeModels = GenerativeModelProtocols.GenerativeModels
 GenerativeModelProtocols._is_scan_tracing_input(::ONNXExport.ProbeArray) = true
 
 function GenerativeModelProtocols._scan(

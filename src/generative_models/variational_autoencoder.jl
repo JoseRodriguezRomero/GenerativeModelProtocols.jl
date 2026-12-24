@@ -8,9 +8,9 @@ function _vae_default_encoder_final_network(
     hidden_layers::Int, 
     hidden_layer_size::Int, 
     activation_function::Function,
-    conditioning_variables::Int
+    conditioning_dim::Int
 )
-    num_augmented_inputs = num_inputs + conditioning_variables
+    num_augmented_inputs = num_inputs + conditioning_dim
 
     if hidden_layers == 0
         return Chain(
@@ -35,9 +35,9 @@ function _vae_default_encoder_mid_network(
     hidden_layers::Int, 
     hidden_layer_size::Int, 
     activation_function::Function,
-    conditioning_variables::Int
+    conditioning_dim::Int
 )
-    augmented_latent_dim = latent_dim + conditioning_variables
+    augmented_latent_dim = latent_dim + conditioning_dim
 
     if hidden_layers == 0
         return Chain(
@@ -64,7 +64,7 @@ function _vae_default_encoder_network(
     hidden_layers::Int, 
     hidden_layer_size::Int, 
     activation_function::Function,
-    conditioning_variables::Int
+    conditioning_dim::Int
 )
     encoders = Vector{Chain}(undef, latent_layers)
     encoders[1] = _vae_default_encoder_final_network(
@@ -73,7 +73,7 @@ function _vae_default_encoder_network(
         hidden_layers, 
         hidden_layer_size, 
         activation_function,
-        conditioning_variables
+        conditioning_dim
     )
 
     if latent_layers > 1
@@ -83,7 +83,7 @@ function _vae_default_encoder_network(
                 hidden_layers - 1, 
                 hidden_layer_size, 
                 activation_function,
-                conditioning_variables
+                conditioning_dim
             ) for _ in 1:(latent_layers-1)
         ]
     end
@@ -97,9 +97,9 @@ function _vae_default_decoder_final_network(
     hidden_layers::Int, 
     hidden_layer_size::Int, 
     activation_function::Function,
-    conditioning_variables::Int
+    conditioning_dim::Int
 )   
-    augmented_latent_dim = latent_dim + conditioning_variables
+    augmented_latent_dim = latent_dim + conditioning_dim
 
     if hidden_layers == 0
         return Chain(
@@ -124,9 +124,9 @@ function _vae_default_decoder_mid_network(
     hidden_layers::Int, 
     hidden_layer_size::Int, 
     activation_function::Function,
-    conditioning_variables::Int
+    conditioning_dim::Int
 )
-    augmented_latent_dim = latent_dim + conditioning_variables
+    augmented_latent_dim = latent_dim + conditioning_dim
 
     if hidden_layers == 0
         return Chain(
@@ -153,7 +153,7 @@ function _vae_default_decoder_network(
     hidden_layers::Int, 
     hidden_layer_size::Int, 
     activation_function::Function,
-    conditioning_variables::Int
+    conditioning_dim::Int
 )
     decoders = Vector{Chain}(undef, latent_layers)
     decoders[1] = _vae_default_decoder_final_network(
@@ -162,7 +162,7 @@ function _vae_default_decoder_network(
         hidden_layers, 
         hidden_layer_size, 
         activation_function,
-        conditioning_variables
+        conditioning_dim
     )
 
     if latent_layers > 1
@@ -172,7 +172,7 @@ function _vae_default_decoder_network(
                 hidden_layers - 1, 
                 hidden_layer_size, 
                 activation_function,
-                conditioning_variables
+                conditioning_dim
             ) for _ in 1:(latent_layers-1)
         ]
     end
@@ -320,7 +320,7 @@ decoder network architectures.
  - `hidden_layers::Int`: The number of hidden layers (default is 1).
  - `hidden_layer_size::Int`: The size of each hidden layer (default is 32).
  - `activation_function::Function`: The activation function (default is `@_vae_default_activation_function`).
- - `conditioning_variables::Int` : Number of conditioning variables (default is 0).
+ - `conditioning_dim::Int` : Number of conditioning variables (default is 0).
 """
 function VariationalAutoencoder(
     input_dim::Int, 
@@ -329,7 +329,7 @@ function VariationalAutoencoder(
     hidden_layers::Int            = 5, 
     hidden_layer_size::Int        = 32, 
     activation_function::Function = @_vae_default_activation_function,
-    conditioning_variables::Int   = 0,
+    conditioning_dim::Int         = 0,
 )
 
     return VariationalAutoencoder(
@@ -340,7 +340,7 @@ function VariationalAutoencoder(
             hidden_layers, 
             hidden_layer_size, 
             activation_function,
-            conditioning_variables
+            conditioning_dim
         ),
         _vae_default_decoder_network(
             input_dim, 
@@ -349,7 +349,7 @@ function VariationalAutoencoder(
             hidden_layers, 
             hidden_layer_size, 
             activation_function,
-            conditioning_variables
+            conditioning_dim
         )
     )
 end
@@ -374,10 +374,10 @@ function _input_size(model::VariationalAutoencoder)::Int
 end
 
 function _latent_size(model::VariationalAutoencoder)::Int
-    return _input_size(model.decoders[end]) - _conditioning_variables(model)
+    return _input_size(model.decoders[end]) - _conditioning_dim(model)
 end 
 
-function _conditioning_variables(model::VariationalAutoencoder)::Int
+function _conditioning_dim(model::VariationalAutoencoder)::Int
     return _input_size(model.encoders[1]) - _output_size(model.decoders[1])
 end
 

@@ -2,38 +2,6 @@ function compatible_transformer(d_model::Int, n_heads::Int, seq_len::Int, output
     return d_model > 0 && n_heads > 0 && seq_len > 0 && output_dim > 0 && (d_model % n_heads == 0)
 end
 
-function build_transformer_model(
-    input_dim::Int,
-    d_model::Int,
-    n_heads::Int,
-    d_ff::Int,
-    seq_len::Int,
-    output_dim::Int
-)
-    return Chain(
-        Dense(input_dim => d_model),
-        SkipConnection(
-            Chain(
-                x -> (x, x, x),
-                MultiHeadAttention(d_model; nheads = n_heads),
-                first
-            ),
-            +
-        ),
-        LayerNorm((d_model, 1)),
-        SkipConnection(
-            Chain(
-                Dense(d_model => d_ff, gelu),
-                Dense(d_ff => d_model)
-            ),
-            +
-        ),
-        LayerNorm((d_model, 1)),
-        FlattenLayer(),
-        Dense(d_model * seq_len => output_dim)
-    )
-end
-
 struct Transformer{M <: Lux.AbstractLuxLayer, P <: NamedTuple, S <: NamedTuple} <: AbstractContextEncoder
     seq_len::Int
     model::M
@@ -48,8 +16,11 @@ struct Transformer{M <: Lux.AbstractLuxLayer, P <: NamedTuple, S <: NamedTuple} 
     ) where {M <: Lux.AbstractLuxLayer, P <: NamedTuple, S <: NamedTuple}
         if isempty(_ps[]) || isempty(_st[])
             ps_val, st_val = Lux.setup(Random.default_rng(), model)
-            _ps[] = (; context_encoder = ps_val)
-            _st[] = (; context_encoder = st_val)
+            ps_nt = (; context_encoder = ps_val)
+            st_nt = (; context_encoder = st_val)
+
+            _ps = Ref(ps_nt)
+            _st = Ref(st_nt)
         end
 
         return new{M, typeof(_ps[]), typeof(_st[])}(seq_len, model, _ps, _st)

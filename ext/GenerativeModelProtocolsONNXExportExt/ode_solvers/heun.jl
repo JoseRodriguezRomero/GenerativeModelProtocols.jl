@@ -9,7 +9,7 @@ Load `ONNXExport` to use this structure.
 # Structure Fields
 $TYPEDFIELDS
 """
-struct ONNXHeun <: GenerativeModelProtocols.AbstractONNXODESolver
+struct ONNXHeun <: GenerativeModels.AbstractONNXODESolver
     """Fixed number of integration steps."""
     t_steps::Int
 
@@ -25,7 +25,7 @@ function ONNXHeun(; t_steps::Int = default_heun_steps)
     return ONNXHeun(t_steps)
 end
 
-function GenerativeModelProtocols.ONNXHeun(t_steps::Int = default_heun_steps)
+function GenerativeModels.ONNXHeun(t_steps::Int = default_heun_steps)
     return ONNXHeun(; t_steps = t_steps)
 end
 

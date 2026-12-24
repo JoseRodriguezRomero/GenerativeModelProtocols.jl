@@ -1,7 +1,7 @@
-function _save_encode(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, ::GenerativeModelProtocols.DiffusionModel)
+function _save_encode(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, ::GenerativeModels.DiffusionModel)
     _base_save_encode(file_name, protocol)
 end
 
-function _save_decode(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, ::GenerativeModelProtocols.DiffusionModel)
+function _save_decode(file_name::String, protocol::GenerativeModelProtocols.GenerativeModelProtocol, ::GenerativeModels.DiffusionModel)
     _base_save_decode(file_name, protocol)
 end

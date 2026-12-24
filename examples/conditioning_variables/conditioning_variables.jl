@@ -5,14 +5,13 @@ using Reactant
 function make_data(num_samples)
     t = (2.0*π) .* rand(Float64,num_samples)
     d = (2.0*π) .* rand(Float64,num_samples)
+    l = 1.0 .+ rand(Float64,num_samples)
 
-    x_noise = 0.05 .* randn(Float64,num_samples)
-    y_noise = 0.05 .* randn(Float64,num_samples)
-
-    l = 2.0 .* rand(Float64,num_samples)
+    x_noise = (0.05 .* l) .* randn(Float64,num_samples)
+    y_noise = (0.05 .* l) .* randn(Float64,num_samples)
 
     a = cos.(t)
-    b = sin.(l .* t)
+    b = sin.(2.0 .* t)
 
     cos_d = cos.(d)
     sin_d = sin.(d)
@@ -23,22 +22,22 @@ function make_data(num_samples)
     return l, d, x, y
 end
 
-num_samples = 75000
-l_train, d_train, x_train, y_train = make_data(num_samples)
-train_data = collect(transpose(hcat(l_train, d_train, x_train, y_train)))
+function get_protocol(num_samples::Int)
+    l_train, d_train, x_train, y_train = make_data(num_samples)
+    train_data = collect(transpose(hcat(l_train, d_train, x_train, y_train)))
 
+    context_encoder = ContextEncoders.Chain(2, 2)
+    model = GenerativeModelProtocols.NormalizingFlow(2; conditioning_dim = 2)
+    protocol = GenerativeModelProtocol(model, context_encoder, train_data)
 
-# model = GenerativeModelProtocols.VariationalAutoencoder(2, 2, 3; conditioning_variables = 2)
-model = GenerativeModelProtocols.NormalizingFlow(2; conditioning_variables = 2)
+    return protocol
+end
 
-# context_encoder = GenerativeModelProtocols.Transformer(2, 2)
-context_encoder = GenerativeModelProtocols.ContextChain(2, 2)
-# context_encoder = GenerativeModelProtocols.Identity(2)
-protocol = GenerativeModelProtocol(model, train_data; context_encoder = context_encoder)
+protocol = get_protocol(75000)
 
 train!(protocol;
 #    β         = 0.1,
-   batchsize = 2048,
+   batchsize = 512,
    epochs    = 3500,
    optimiser = Adam(; eta = 1.0E-3, beta = (0.95,0.999)),
    device    = reactant_device()

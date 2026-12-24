@@ -20,7 +20,7 @@ function _onnx_normalizing_flow_velocity(model)
     end
 end
 
-function _onnx_normalizing_flow_solve(model, settings::GenerativeModelProtocols.AbstractONNXODESolver, is_forward::Bool)
+function _onnx_normalizing_flow_solve(model, settings::GenerativeModels.AbstractONNXODESolver, is_forward::Bool)
     precision = GenerativeModelProtocols._precision(model)
     t0 = precision(0.0)
     t1 = precision(1.0)
@@ -69,8 +69,8 @@ end
 function _save_sample(
     file_name::String,
     protocol::GenerativeModelProtocols.GenerativeModelProtocol,
-    model::GenerativeModelProtocols.NormalizingFlow;
-    ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXTsit5(default_steps))
+    model::GenerativeModels.NormalizingFlow;
+    ode_solver::GenerativeModels.AbstractONNXODESolver = ONNXTsit5(default_steps))
 
     precision = GenerativeModelProtocols._precision(model)
 
@@ -92,8 +92,8 @@ end
 function _save_encode(
     file_name::String,
     protocol::GenerativeModelProtocols.GenerativeModelProtocol,
-    model::GenerativeModelProtocols.NormalizingFlow;
-    ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXTsit5(default_steps))
+    model::GenerativeModels.NormalizingFlow;
+    ode_solver::GenerativeModels.AbstractONNXODESolver = ONNXTsit5(default_steps))
 
     precision = GenerativeModelProtocols._precision(model)
     solve = _onnx_normalizing_flow_solve(model, ode_solver, false)
@@ -111,8 +111,8 @@ end
 function _save_decode(
     file_name::String,
     protocol::GenerativeModelProtocols.GenerativeModelProtocol,
-    model::GenerativeModelProtocols.NormalizingFlow;
-    ode_solver::GenerativeModelProtocols.AbstractONNXODESolver = ONNXTsit5(default_steps))
+    model::GenerativeModels.NormalizingFlow;
+    ode_solver::GenerativeModels.AbstractONNXODESolver = ONNXTsit5(default_steps))
 
     precision = GenerativeModelProtocols._precision(model)
     solve = _onnx_normalizing_flow_solve(model, ode_solver, true)
