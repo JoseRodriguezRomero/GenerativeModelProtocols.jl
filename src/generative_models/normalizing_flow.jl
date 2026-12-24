@@ -265,6 +265,10 @@ function _input_size(model::NormalizingFlow)::Int
     return _output_size(model.velocity_field)
 end
 
+function _output_size(model::NormalizingFlow)::Int
+    return _output_size(model.velocity_field)
+end
+
 function _conditioned_variables(model::NormalizingFlow)::Int
     return _input_size(model.velocity_field) - _output_size(model) + 1
 end

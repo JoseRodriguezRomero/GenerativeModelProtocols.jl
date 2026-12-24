@@ -164,6 +164,10 @@ function _input_size(model::GenerativeAdversarialNetwork)::Int
     return _input_size(model.vae_model)
 end
 
+function _output_size(model::GenerativeAdversarialNetwork)::Int
+    return _output_size(model.vae_model)
+end
+
 function _latent_size(model::GenerativeAdversarialNetwork)::Int
     return _latent_size(model.vae_model)
 end 

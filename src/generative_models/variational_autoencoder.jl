@@ -373,6 +373,10 @@ function _input_size(model::VariationalAutoencoder)::Int
     return _input_size(model.encoders[1])
 end
 
+function _output_size(model::VariationalAutoencoder)::Int
+    return _output_size(model.decoders[1])
+end
+
 function _latent_size(model::VariationalAutoencoder)::Int
     return _input_size(model.decoders[end]) - _conditioning_dim(model)
 end 

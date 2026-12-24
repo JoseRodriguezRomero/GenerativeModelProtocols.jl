@@ -192,6 +192,14 @@ function TabularDenoiser(num_inputs::Int;
     )
 end
 
+function _input_size(tabular_denoiser::TabularDenoiser)
+    return _input_size(tabular_denoiser.input_projection)
+end
+
+function _output_size(tabular_denoiser::TabularDenoiser)
+    return _output_size(tabular_denoiser.output_projection)
+end
+
 function load_tabular_denoiser_parameters end
 
 macro default_tabular_denoiser_group_name()

@@ -178,6 +178,10 @@ function Base.display(model::GaussianMixtureModel)
 end
 
 function _input_size(model::GaussianMixtureModel)::Int
+    return _input_size(model.predictor_network)
+end
+
+function _output_size(model::GaussianMixtureModel)::Int
     return size(model.log_σ², 2)
 end
 

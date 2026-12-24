@@ -4,6 +4,8 @@ import GenerativeModelProtocols
 import ONNXRunTime
 using DocStringExtensions
 
+GenerativeModels = GenerativeModelProtocols.GenerativeModels
+
 """
 $TYPEDEF
 
@@ -28,7 +30,7 @@ $TYPEDFIELDS
 end
 
 """
-    GenerativeModelProtocols.ONNXModel(;
+    GenerativeModels.ONNXModel(;
         eval_path::String = "",
         encode_path::String = "",
         decode_path::String = "",
@@ -44,13 +46,12 @@ Load `ONNXRunTime` to use this constructor.
  - `decode_path::String` : File path for the inference session for decoding latent representations into data-space outputs.
  - `categorize_path::String` : File path for the inference session for predicting categories from data-space inputs.
 """
-function GenerativeModelProtocols.ONNXModel(;
+function GenerativeModels.ONNXModel(;
     eval_path::String = "",
     encode_path::String = "",
     decode_path::String = "",
     categorize_path::String = ""
-    )
-
+)
     function load_inference_session(file_path::String)
         return isempty(file_path) ? nothing : ONNXRunTime.load_inference(file_path)
     end
@@ -131,7 +132,7 @@ function GenerativeModelProtocols._input_size(model::ONNXModel)::Int
     end
 end
 
-function GenerativeModelProtocols._latent_size(model::ONNXModel)::Int
+function GenerativeModels._latent_size(model::ONNXModel)::Int
     if !isnothing(model.encode)
         return _onnx_size(model.encode, :output, "encoded_data")
     elseif !isnothing(model.decode)
@@ -139,13 +140,13 @@ function GenerativeModelProtocols._latent_size(model::ONNXModel)::Int
     elseif !isnothing(model.categorize)
         return _onnx_size(model.categorize, :output, "output")
     elseif !isnothing(model.eval)
-        return GenerativeModelProtocols._input_size(model)
+        return GenerativeModels._input_size(model)
     else
         throw(ArgumentError("Cannot infer the latent size from an ONNXModel with no loaded sessions."))
     end
 end
 
-function GenerativeModelProtocols._output_size(model::ONNXModel)::Int
+function GenerativeModels._output_size(model::ONNXModel)::Int
     if !isnothing(model.eval)
         return _onnx_size(model.eval, :output, "synthetic_data")
     elseif !isnothing(model.decode)
@@ -159,7 +160,7 @@ function GenerativeModelProtocols._output_size(model::ONNXModel)::Int
     end
 end
 
-function GenerativeModelProtocols._precision(model::ONNXModel)::Type
+function GenerativeModels._precision(model::ONNXModel)::Type
     session, output_name = if !isnothing(model.eval)
         (model.eval, "synthetic_data")
     elseif !isnothing(model.decode)
@@ -177,7 +178,7 @@ function GenerativeModelProtocols._precision(model::ONNXModel)::Type
     return ONNXRunTime.CAPI.juliatype(element_type)
 end
 
-function GenerativeModelProtocols._sample(model::ONNXModel, n_samples::Int)
+function GenerativeModels._sample(model::ONNXModel, n_samples::Int)
     isnothing(model.eval) && throw(ArgumentError("This ONNXModel has no eval session."))
     input_label = "n_samples"
     output_label = "synthetic_data"
@@ -190,11 +191,11 @@ function GenerativeModelProtocols._sample(model::ONNXModel, n_samples::Int)
     return permutedims(Matrix(model.eval(Dict(input_label => sample_count_input))[output_label]))
 end
 
-function GenerativeModelProtocols._sample(model::ONNXModel)
-    return GenerativeModelProtocols._sample(model, 1)[:]
+function GenerativeModels._sample(model::ONNXModel)
+    return GenerativeModels._sample(model, 1)[:]
 end
 
-function GenerativeModelProtocols._encode(model::ONNXModel, x::Matrix)::Matrix
+function GenerativeModels._encode(model::ONNXModel, x::Matrix)::Matrix
     isnothing(model.encode) && throw(ArgumentError("This ONNXModel has no encode session."))
     input_label = "decoded_data"
     output_label = "encoded_data"
@@ -202,11 +203,11 @@ function GenerativeModelProtocols._encode(model::ONNXModel, x::Matrix)::Matrix
     return permutedims(Matrix(model.encode(Dict(input_label => permutedims(x)))[output_label]))
 end
 
-function GenerativeModelProtocols._encode(model::ONNXModel, x::Vector)::Vector
-    return GenerativeModelProtocols._encode(model, reshape(x, :, 1))[:] 
+function GenerativeModels._encode(model::ONNXModel, x::Vector)::Vector
+    return GenerativeModels._encode(model, reshape(x, :, 1))[:] 
 end
 
-function GenerativeModelProtocols._decode(model::ONNXModel, z::Matrix)::Matrix
+function GenerativeModels._decode(model::ONNXModel, z::Matrix)::Matrix
     isnothing(model.decode) && throw(ArgumentError("This ONNXModel has no decode session."))
     input_label = "encoded_data"
     output_label = "decoded_data"
@@ -214,11 +215,11 @@ function GenerativeModelProtocols._decode(model::ONNXModel, z::Matrix)::Matrix
     return permutedims(Matrix(model.decode(Dict(input_label => permutedims(z)))[output_label]))
 end
 
-function GenerativeModelProtocols._decode(model::ONNXModel, z::Vector)::Vector
-    return GenerativeModelProtocols._decode(model, reshape(z, :, 1))[:] 
+function GenerativeModels._decode(model::ONNXModel, z::Vector)::Vector
+    return GenerativeModels._decode(model, reshape(z, :, 1))[:] 
 end
 
-function GenerativeModelProtocols._categorize(model::ONNXModel, x::Matrix)::Matrix
+function GenerativeModels._categorize(model::ONNXModel, x::Matrix)::Matrix
     isnothing(model.categorize) && throw(ArgumentError("This ONNXModel has no categorize session."))
     input_label = "input_data"
     output_label = "output"
@@ -226,8 +227,8 @@ function GenerativeModelProtocols._categorize(model::ONNXModel, x::Matrix)::Matr
     return permutedims(Matrix(model.categorize(Dict(input_label => permutedims(x)))[output_label]))
 end
 
-function GenerativeModelProtocols._categorize(model::ONNXModel, x::Vector)::Vector
-    return GenerativeModelProtocols._categorize(model, reshape(x, :, 1))[:]
+function GenerativeModels._categorize(model::ONNXModel, x::Vector)::Vector
+    return GenerativeModels._categorize(model, reshape(x, :, 1))[:]
 end
 
 end

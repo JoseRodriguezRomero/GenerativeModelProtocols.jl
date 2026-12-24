@@ -212,7 +212,11 @@ function Base.display(model::DiffusionModel)
 end
 
 function _input_size(model::DiffusionModel)::Int
-    return _input_size(model.denoiser_model.input_projection)
+    return _input_size(model.denoiser_model)
+end
+
+function _output_size(model::DiffusionModel)::Int
+    return _output_size(model.denoiser_model)
 end
 
 function _latent_size(model::DiffusionModel)::Int
