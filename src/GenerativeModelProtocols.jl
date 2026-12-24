@@ -398,14 +398,19 @@ method can be called again after it finishes to resume training.
  - `optimiser::Tuple{<:Optimisers.AbstractRule, <:Optimisers.AbstractRule}`: The optimisers for the generator and critic for training.
 
 """
-function train!(protocol::GenerativeModelProtocol;
-    print_log::Bool = true, epochs::Int = 100, print_epochs::Int = 5,
-    batchsize::Int = 32, shuffle::Bool = true, shuffle_epochs::Int = 100,
-    optimiser::Union{AbstractRule,
-    Tuple{Vararg{AbstractRule}}} = default_optimiser(protocol),
-    device::MLDataDevices.AbstractDevice = cpu_device(),
-    precision::Function = f32, kwargs...)
-
+function train!(
+    protocol::GenerativeModelProtocol;
+    print_log::Bool                                            = true, 
+    epochs::Int                                                = 100, 
+    print_epochs::Int                                          = 5,
+    batchsize::Int                                             = 32, 
+    shuffle::Bool                                              = true, 
+    shuffle_epochs::Int                                        = 100,
+    optimiser::Union{AbstractRule,Tuple{Vararg{AbstractRule}}} = default_optimiser(protocol),
+    device::MLDataDevices.AbstractDevice                       = cpu_device(),
+    precision::Function                                        = f32, 
+    kwargs...
+)
     if isempty(protocol.training_data)
         keyword_arguments = (; print_log, epochs, print_epochs, batchsize,
             shuffle, shuffle_epochs, optimiser, device, precision, kwargs...)
@@ -424,8 +429,20 @@ function train!(protocol::GenerativeModelProtocol;
     casted_kwargs = (; (key => precision(value) for (key, value) in pairs(kwargs))...)
 
     t₀ = time()
-    trace = @_train!(protocol, protocol.model, print_log, epochs,
-        print_epochs, batchsize, shuffle, shuffle_epochs, optimiser, device, precision, casted_kwargs...)
+    trace = @_train!(
+        protocol, 
+        protocol.model,
+        print_log, 
+        epochs,
+        print_epochs, 
+        batchsize, 
+        shuffle, 
+        shuffle_epochs, 
+        optimiser, 
+        device, 
+        precision, 
+        casted_kwargs...
+    )
     t₁ = time()
 
     Δt = t₁ - t₀

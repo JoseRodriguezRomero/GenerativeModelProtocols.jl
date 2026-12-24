@@ -4,7 +4,10 @@ macro _dm_default_activation_function()
     return swish
 end
 
-function compatible_dm_model(β::Tuple{Vararg{AbstractFloat}}, denoiser_model::TabularDenoiser{LayerNames}) where {LayerNames}
+function compatible_dm_model(
+    β::Tuple{Vararg{AbstractFloat}}, 
+    denoiser_model::TabularDenoiser{LayerNames}
+) where {LayerNames}
     if length(β) != denoiser_model.T
         @error "Length of β must match the number of diffusion steps T in the denoiser model."
         return false
@@ -71,11 +74,12 @@ A default `denoiser_model` is created based on `num_inputs`.
 function DiffusionModel(
     num_inputs::Int, 
     β::Tuple{Vararg{AbstractFloat}};
-    res_net_layers::Int = 3,
-    hidden_layers::Int = 5,
-    hidden_layer_size::Int = 32,
+    res_net_layers::Int           = 3,
+    hidden_layers::Int            = 5,
+    hidden_layer_size::Int        = 32,
     activation_function::Function = swish,
-    max_period::AbstractFloat = @tabular_denoiser_default_max_period
+    max_period::AbstractFloat     = @tabular_denoiser_default_max_period,
+    conditioning_dim::Int         = 0
 )
     T = length(β)
     denoiser_model = TabularDenoiser(num_inputs;
@@ -84,13 +88,14 @@ function DiffusionModel(
         hidden_layers          = hidden_layers,
         hidden_layer_size      = hidden_layer_size,
         activation_function    = activation_function,
-        max_period             = max_period
+        max_period             = max_period,
+        conditioning_dim       = conditioning_dim
     )
     return DiffusionModel(β, denoiser_model)
 end
 
 function _generative_model(::DiffusionModel)::GenerativeModel
-    return diffusion_model
+    return GenerativeModelProtocols.diffusion_model
 end
 
 """
@@ -160,45 +165,60 @@ initializes `β` with `collect(range(β_start, β_end, length=T))`.
  - `hidden_layer_size::Int`: The size of the hidden layers.
  - `activation_function::Function`: The activation function to use.
  - `max_period::AbstractFloat`: The maximum period for the time embedding.
+ - `conditioning_dim::Int`: The number of conditioning variables.
 """
 function DiffusionModel(
     num_inputs::Int, 
-    T::Int = 5, 
-    β_start::FP = 1.0E-4, 
-    β_end::FP = 0.02;
-    res_net_layers::Int = 3,
-    hidden_layers::Int = 5,
-    hidden_layer_size::Int = 32,
+    T::Int                        = 5, 
+    β_start::FP                   = 1.0E-4, 
+    β_end::FP                     = 0.02;
+    res_net_layers::Int           = 3,
+    hidden_layers::Int            = 5,
+    hidden_layer_size::Int        = 32,
     activation_function::Function = swish,
-    max_period::AbstractFloat = @tabular_denoiser_default_max_period
+    max_period::AbstractFloat     = @tabular_denoiser_default_max_period,
+    conditioning_dim::Int         = 0
 ) where {FP<:AbstractFloat}
-    denoiser_model = TabularDenoiser(num_inputs;
+    denoiser_model = TabularDenoiser(
+        num_inputs;
         T                      = T,
         res_net_layers         = res_net_layers,
         hidden_layers          = hidden_layers,
         hidden_layer_size      = hidden_layer_size,
         activation_function    = activation_function,
-        max_period             = max_period
+        max_period             = max_period,
+        conditioning_dim       = conditioning_dim
     )
     return DiffusionModel(T, β_start, β_end, denoiser_model)
 end
 
 function load_diffusion_model_parameters end
 
-macro load_diffusion_model_parameters(saved_model, main_group_name, generative_model_group_name, tabular_denoiser_group_name)
+macro load_diffusion_model_parameters(
+    saved_model, 
+    main_group_name, 
+    generative_model_group_name, 
+    tabular_denoiser_group_name
+)
     return :(load_diffusion_model_parameters($(esc(saved_model)); 
-        $(main_group_name = esc(main_group_name)), 
+        $(main_group_name             = esc(main_group_name)), 
         $(generative_model_group_name = esc(generative_model_group_name)),
         $(tabular_denoiser_group_name = esc(tabular_denoiser_group_name))
     ))
 end
 
-function DiffusionModel(saved_model::String; 
-    main_group_name::String = @default_main_group_name,
+function DiffusionModel(
+    saved_model::String; 
+    main_group_name::String             = @default_main_group_name,
     generative_model_group_name::String = @default_generative_model_group_name,
-    tabular_denoiser_group_name::String = @default_tabular_denoiser_group_name)
-
-    return @load_diffusion_model_parameters(saved_model, main_group_name, generative_model_group_name, tabular_denoiser_group_name)
+    tabular_denoiser_group_name::String = @default_tabular_denoiser_group_name
+)
+    return @load_diffusion_model_parameters(
+        saved_model, 
+        main_group_name, 
+        generative_model_group_name, 
+        tabular_denoiser_group_name
+    )
 end
 
 function _default_optimiser(::DiffusionModel)
@@ -261,17 +281,34 @@ function forward_diffusion(model::DiffusionModel, x₀, t::Int, rng)
     return forward_diffusion(model, x₀, [t], rng)
 end
 
-function _train!(protocol::GenerativeModelProtocol, model::DiffusionModel; 
-    print_log::Bool, epochs::Int, print_epochs::Int, batchsize::Int, shuffle::Bool, 
-    shuffle_epochs::Int, optimiser::AbstractRule, device::MLDataDevices.AbstractDevice, 
-    precision::Function)
-
+function _train!(
+    protocol::GenerativeModelProtocol, 
+    model::DiffusionModel; 
+    print_log::Bool, 
+    epochs::Int, 
+    print_epochs::Int, 
+    batchsize::Int, 
+    shuffle::Bool, 
+    shuffle_epochs::Int, 
+    optimiser::AbstractRule, 
+    device::MLDataDevices.AbstractDevice, 
+    precision::Function
+)
     T = eltype(precision([1.0]))
-    training_data = T.(protocol.training_data)
-    loader = load_data(training_data, batchsize, shuffle) |> device
 
-    model.denoiser_model._ps[] = precision(model.denoiser_model._ps[]) |> device
-    model.denoiser_model._st[] = precision(model.denoiser_model._st[]) |> device
+    context_encoder = protocol.context_encoder
+    denoiser_model = _to_named_tuple(model.denoiser_model)
+    model_ps = (; model = (; denoiser_model = model.denoiser_model._ps[]))
+    model_st = (; model = (; denoiser_model = model.denoiser_model._st[]))
+    ps = precision(merge(model_ps, context_encoder._ps[])) |> device
+    st = precision(merge(model_st, context_encoder._st[])) |> device
+
+    n_cond_vars = input_size(context_encoder)
+    y_training = protocol.training_data[1:n_cond_vars,:]
+    x_training = protocol.training_data[(n_cond_vars+1):end,:]
+
+    training_batches = (T.(y_training), T.(x_training))
+    loader = load_data(training_batches, batchsize, shuffle) |> device
 
     β = T.(model.β)
     α = T(1.0) .- β
@@ -282,14 +319,19 @@ function _train!(protocol::GenerativeModelProtocol, model::DiffusionModel;
     log_trace["Mean MSE"] = zeros(T, epochs)
     num_steps = model.denoiser_model.T |> device
 
-    denoiser_model = _to_named_tuple(model.denoiser_model)
-    ps = precision(model.denoiser_model._ps[]) |> device
-    st = precision(model.denoiser_model._st[]) |> device
+    function _dm_train_step!(batch, p_current, s_current, o_current, rng)
+        if n_cond_vars == 0
+            x = batch[2]
+            y = similar(x, T, 0, size(x, 2))
+        else
+            y, x = batch
+        end
 
-    function _dm_train_step!(x, p_current, s_current, o_current, rng)
         _objective = (p, s, rng) -> begin
             rng_trace = Lux.replicate(rng)
             batch_size = size(x, 2)
+
+            y_encoded = ContextEncoders._eval(context_encoder, y, p, s)
 
             t_uniform = similar(x, (batch_size,))
             rand!(rng_trace, t_uniform)
@@ -298,7 +340,20 @@ function _train!(protocol::GenerativeModelProtocol, model::DiffusionModel;
             t_raw_int = Int.(t_raw)
             xₜ, ϵ_true, rng_trace = forward_diffusion(ᾱ_device, x, t_raw_int, rng_trace)
 
-            ϵ_pred, s_new = _sample_base_tabular_denoiser(denoiser_model, xₜ, t_raw, p, s)
+            ϵ_pred, s_new = _sample_base_tabular_denoiser(
+                denoiser_model,
+                y_encoded,
+                xₜ,
+                t_raw, 
+                p.model.denoiser_model,
+                s.model.denoiser_model
+            )
+
+            s_new = merge(s, (; model = merge(
+                s.model, 
+                (; denoiser_model = s_new)
+            )))
+
             return mean(abs2, ϵ_pred .- ϵ_true), s_new, rng_trace
         end
 
@@ -327,11 +382,11 @@ function _train!(protocol::GenerativeModelProtocol, model::DiffusionModel;
         epoch_loss = T(0.0)
 
         if (epoch % shuffle_epochs == 0) && shuffle
-            loader = load_data(training_data, batchsize, shuffle) |> device
+            loader = load_data(training_batches, batchsize, shuffle) |> device
         end
 
-        for x₀ in loader
-            loss, opt_state, rng = _train_step!(x₀, opt_state, rng)
+        for batch in loader
+            loss, opt_state, rng = _train_step!(batch, opt_state, rng)
             epoch_loss += loss
         end
 
@@ -345,22 +400,27 @@ function _train!(protocol::GenerativeModelProtocol, model::DiffusionModel;
     end
     if print_log; println("Training complete!") end
 
-    model.denoiser_model._ps[] = opt_state.parameters |> cpu_device()
-    model.denoiser_model._st[] = opt_state.states |> cpu_device()
+    trained_ps_model = opt_state.parameters.model.denoiser_model |> cpu_device()
+    trained_st_model = opt_state.states.model.denoiser_model |> cpu_device()
+
+    trained_ps_context_encoder = opt_state.parameters.context_encoder |> cpu_device()
+    trained_st_context_encoder = opt_state.states.context_encoder |> cpu_device()
+
+    model.denoiser_model._ps[] = trained_ps_model
+    model.denoiser_model._st[] = trained_st_model
+
+    protocol.context_encoder._ps[] = (; context_encoder = trained_ps_context_encoder)
+    protocol.context_encoder._st[] = (; context_encoder = trained_st_context_encoder)
 
     return log_trace
 end
 
-function _encode(model::DiffusionModel, x::AbstractMatrix)::AbstractMatrix
+function _encode(model::DiffusionModel, ::AbstractMatrix, x::AbstractMatrix)::AbstractMatrix
     z, _, _ = forward_diffusion(model, x, model.denoiser_model.T, Random.default_rng())
     return z
 end
 
-function _encode(model::DiffusionModel, x::AbstractVector)::AbstractVector
-    return _encode(model, reshape(x, :, 1))[:]
-end
-
-function _decode(model::DiffusionModel, z::AbstractMatrix, noise = nothing)::AbstractMatrix
+function _decode(model::DiffusionModel, y::AbstractMatrix, z::AbstractMatrix, noise = nothing)::AbstractMatrix
     FP = _precision(model)
     num_features = size(z, 1)
     num_steps = model.denoiser_model.T
@@ -396,33 +456,25 @@ function _decode(model::DiffusionModel, z::AbstractMatrix, noise = nothing)::Abs
         )
 
         x = _scan((state, input) -> begin
-            timestep = FP(input[1, 1])
+            timestep = fill(FP(input[1, 1]), size(state, 2))
             coefficient = FP(input[2, 1])
             denominator = FP(input[3, 1])
             sigma = FP(input[4, 1])
             epsilon = input[5:(num_features + 4), :]
-            epsilon_pred = model.denoiser_model(state, timestep)
+            epsilon_pred = model.denoiser_model(y, state, timestep)
             return FP.((state .- coefficient .* epsilon_pred) ./ denominator .+ sigma .* epsilon)
         end, x, scan_input; input_axis = 3)
     end
 
     coefficient = β[1] / sqrt(FP(1) - ᾱ[1])
-    epsilon_pred = model.denoiser_model(x, FP(1))
+    epsilon_pred = model.denoiser_model(y, x, fill(FP(1), size(x, 2)))
     return FP.((x .- coefficient .* epsilon_pred) ./ sqrt(α[1]))
 end
 
-function _decode(model::DiffusionModel, z::AbstractVector)::AbstractVector
-    return _decode(model, reshape(z, :, 1))[:]
-end
-
-function _sample(model::DiffusionModel, n_samples::Number)
+function _sample(model::DiffusionModel, y::AbstractMatrix, n_samples::Number)
     FP = _precision(model)
     num_features = _output_size(model.denoiser_model.output_projection)
     num_steps = model.denoiser_model.T
     noise = randn_like([FP(1)], (num_features, n_samples, num_steps))
-    return _decode(model, noise[:, :, 1], noise)
-end
-
-function _sample(model::DiffusionModel)
-    return _sample(model, 1)[:]
+    return _decode(model, y, noise[:, :, 1], noise)
 end

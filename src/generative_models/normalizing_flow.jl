@@ -286,24 +286,12 @@ function _encode(model::NormalizingFlow, y::AbstractMatrix,  x::AbstractMatrix; 
     return _normalizing_flow_ode_solve_reverse(y, x, model, ode_solver, T(t_final))
 end
 
-function _encode(model::NormalizingFlow, y::AbstractVector, x::AbstractVector; ode_solver = nothing, t_final::AbstractFloat = 0.0)
-    return _encode(model, reshape(y, :, 1), reshape(x, :, 1); ode_solver = ode_solver, t_final = t_final)[:]
-end
-
 function _decode(model::NormalizingFlow, y::AbstractMatrix, z::AbstractMatrix; ode_solver = nothing, t_final::AbstractFloat = 1.0)
     T = _precision(model)
     return _normalizing_flow_ode_solve_forward(y, z, model, ode_solver, T(t_final))
 end
 
-function _decode(model::NormalizingFlow, y::AbstractVector, z::AbstractVector; ode_solver = nothing, t_final::AbstractFloat = 1.0)
-    return _decode(model, reshape(y,:,1), reshape(z,:,1); ode_solver = ode_solver, t_final = t_final)[:]
-end
-
 function _sample(model::NormalizingFlow, y::AbstractMatrix, n_samples::Number; ode_solver = nothing)
     x = randn_like([_precision(model).(1.0)], (_latent_size(model), n_samples))
     return _normalizing_flow_ode_solve_forward(y, x, model, ode_solver)
-end
-
-function _sample(model::NormalizingFlow, y::AbstractVector; ode_solver = nothing)
-    return _sample(model, y, 1; ode_solver = ode_solver)[:]
 end
