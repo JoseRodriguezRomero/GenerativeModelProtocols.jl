@@ -3,6 +3,7 @@ module GenerativeModelProtocolsDifferentialEquationsExt
 import GenerativeModelProtocols
 using DifferentialEquations
 
+GenerativeModels = GenerativeModelProtocols.GenerativeModels
 include("normalizing_flow_DifferentialEquationsExt.jl")
 
 end

@@ -22,14 +22,14 @@ function _normalizing_flow_ode_solve(y::AbstractArray, x₀::AbstractArray, tspa
     return sol(tspan[end])
 end
 
-function GenerativeModelProtocols._normalizing_flow_ode_solve_forward(y::AbstractArray, x₀::AbstractArray, model, ode_solver, t_final::AbstractFloat = 1.0)
+function GenerativeModels._normalizing_flow_ode_solve_forward(y::AbstractArray, x₀::AbstractArray, model, ode_solver, t_final::AbstractFloat = 1.0)
     T = eltype(x₀)
     tspan = (T(0.0), T(t_final))
 
     return _normalizing_flow_ode_solve(y, x₀, tspan, model, ode_solver)
 end
 
-function GenerativeModelProtocols._normalizing_flow_ode_solve_reverse(y::AbstractArray, x₁::AbstractArray, model, ode_solver, t_final::AbstractFloat = 0.0)
+function GenerativeModels._normalizing_flow_ode_solve_reverse(y::AbstractArray, x₁::AbstractArray, model, ode_solver, t_final::AbstractFloat = 0.0)
     T = eltype(x₁)
     tspan = (T(1.0), T(t_final))
 
