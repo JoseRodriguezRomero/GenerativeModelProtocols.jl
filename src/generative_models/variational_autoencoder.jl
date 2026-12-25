@@ -203,11 +203,11 @@ function compatible_vae_model(encoders::NamedTuple, decoders::NamedTuple)
         return false
     end
 
-    if !compatible_neural_networks(encoders)
+    if !_compatible_neural_networks(encoders)
         return false
     end
 
-    if !compatible_neural_networks(decoders)
+    if !_compatible_neural_networks(decoders)
         return false
     end
 
@@ -569,7 +569,6 @@ function _train!(
     device::MLDataDevices.AbstractDevice, 
     precision::Function
 )
-    
     T = eltype(precision([1.0]))
 
     context_encoder = protocol.context_encoder
@@ -586,13 +585,13 @@ function _train!(
     latent_dim_device = latent_dim |> device
     num_latent_layers_device = num_latent_layers |> device
 
-    n_cond_vars = _input_size(context_encoder)
+    n_cond_vars = input_size(context_encoder)
     y_training = protocol.training_data[1:n_cond_vars,:]
     x_training = protocol.training_data[(n_cond_vars+1):end,:]
 
     training_batches = (T.(y_training), T.(x_training))
     
-    loader = load_data(training_batches, batchsize, shuffle) |> device
+    loader = _load_data(training_batches, batchsize, shuffle) |> device
     initial_batch = first(loader)
     if n_cond_vars == 0
         x_init = initial_batch[2]
@@ -601,20 +600,11 @@ function _train!(
         y_init, x_init = initial_batch
     end
     
-    ϵ_init = ntuple(
-        _ -> fill!(similar(x_init, T, latent_dim, size(x_init, 2)), zero(T)),
-        num_latent_layers
-    )
-    
     make_latent_variables = _make_vae_latent_variables(encoders, latent_dim, num_latent_layers)
     decode_vae = _decode_vae(decoders, latent_dim)
     encode_vae = _encode_vae(encoders, latent_dim)
 
-    vae_objective = _function_device_dispatch(
-        device,
-        _vae_objective(make_latent_variables, encode_vae, decode_vae, β_device),
-        context_encoder, y_init, x_init, ϵ_init, ps, st
-    )
+    vae_objective = _vae_objective(make_latent_variables, encode_vae, decode_vae, β_device)
 
     log_trace = Dict{String,Vector}()
     log_trace["Mean ELBO"] = zeros(T, epochs)
@@ -668,7 +658,7 @@ function _train!(
         epoch_loss = T(0.0)
 
         if (epoch % shuffle_epochs == 0) && shuffle
-            loader = load_data(training_batches, batchsize, shuffle) |> device
+            loader = _load_data(training_batches, batchsize, shuffle) |> device
         end
 
         for batch in loader

@@ -308,7 +308,7 @@ function _train!(
     x_training = protocol.training_data[(n_cond_vars+1):end,:]
 
     training_batches = (T.(y_training), T.(x_training))
-    loader = load_data(training_batches, batchsize, shuffle) |> device
+    loader = _load_data(training_batches, batchsize, shuffle) |> device
 
     β = T.(model.β)
     α = T(1.0) .- β
@@ -382,7 +382,7 @@ function _train!(
         epoch_loss = T(0.0)
 
         if (epoch % shuffle_epochs == 0) && shuffle
-            loader = load_data(training_batches, batchsize, shuffle) |> device
+            loader = _load_data(training_batches, batchsize, shuffle) |> device
         end
 
         for batch in loader

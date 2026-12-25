@@ -299,7 +299,7 @@ function _train!(protocol::GenerativeModelProtocol, model::GaussianMixtureModel;
     _, γ_all, model_μ_device, model_log_σ²_device, st = compute_gaussian_kernels(model_μ_device, model_log_σ²_device, ps, st)
 
     opt_state = _initial_step(model.predictor_network, ps, st, optimiser)
-    loader = load_data((training_data_device, γ_all) |> cpu_device(), batchsize, shuffle) |> device
+    loader = _load_data((training_data_device, γ_all) |> cpu_device(), batchsize, shuffle) |> device
 
     _train_step!, opt_state, rng = _train_step_device_dispatch(device, _predictor_train_step!, loader, opt_state)
 
@@ -308,7 +308,7 @@ function _train!(protocol::GenerativeModelProtocol, model::GaussianMixtureModel;
         epoch_loss, γ_all, model_μ_device, model_log_σ²_device, st = compute_gaussian_kernels(model_μ_device, model_log_σ²_device, ps, st)
 
         if (epoch % shuffle_epochs == 0) && shuffle
-            loader = load_data((training_data_device, γ_all) |> cpu_device(), batchsize, shuffle) |> device
+            loader = _load_data((training_data_device, γ_all) |> cpu_device(), batchsize, shuffle) |> device
         end
 
         for (x_batch, γ_batch) in loader

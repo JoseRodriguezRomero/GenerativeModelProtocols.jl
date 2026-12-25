@@ -2,13 +2,17 @@ macro _gan_default_activation_function()
     return swish
 end
 
-function _gan_default_discriminator_network(input_size::Int,
-    hidden_layers::Int, hidden_layer_size::Int, activation_function::Function)
-
+function _gan_default_discriminator_network(
+    input_size::Int,
+    hidden_layers::Int, 
+    hidden_layer_size::Int, 
+    activation_function::Function,
+    conditioning_dim::Int
+)
     if hidden_layers == 0
-        return Chain(Dense(input_size => 1))
+        return Chain(Dense((input_size+conditioning_dim) => 1))
     else
-        layers = (Dense(input_size => hidden_layer_size, activation_function),)
+        layers = (Dense((input_size+conditioning_dim) => hidden_layer_size, activation_function),)
         for _ in 1:(hidden_layers - 1)
             layers = (layers..., Dense(hidden_layer_size => hidden_layer_size, activation_function))
         end
@@ -17,15 +21,41 @@ function _gan_default_discriminator_network(input_size::Int,
     end
 end
 
-function _gan_default_vae_model(input_size::Int, latent_dim::Int, latent_layers::Int,
-    hidden_layers::Int, hidden_layer_size::Int, activation_function::Function)
-    default_encoders = _vae_default_encoder_network(input_size, latent_dim, latent_layers, hidden_layers, hidden_layer_size, activation_function)
-    default_decoders = _vae_default_decoder_network(input_size, latent_dim, latent_layers, hidden_layers, hidden_layer_size, activation_function)
+function _gan_default_vae_model(
+    input_size::Int, 
+    latent_dim::Int, 
+    latent_layers::Int,
+    hidden_layers::Int, 
+    hidden_layer_size::Int, 
+    activation_function::Function,
+    conditioning_dim::Int
+)
+    default_encoders = _vae_default_encoder_network(
+        input_size, 
+        latent_dim, 
+        latent_layers, 
+        hidden_layers, 
+        hidden_layer_size, 
+        activation_function,
+        conditioning_dim
+    )
+    default_decoders = _vae_default_decoder_network(
+        input_size, 
+        latent_dim, 
+        latent_layers, 
+        hidden_layers, 
+        hidden_layer_size, 
+        activation_function,
+        conditioning_dim
+    )
     
     return VariationalAutoencoder(default_encoders, default_decoders)
 end
 
-function compatible_gan_model(discriminator::C, vae_model::VariationalAutoencoder)::Bool where {C<:Chain}
+function compatible_gan_model(
+    discriminator::C, 
+    vae_model::VariationalAutoencoder
+)::Bool where {C<:Chain}
     if _input_size(vae_model) != _input_size(discriminator)
         @error "Input size of discriminator and VAE model must match."
         return false
@@ -85,13 +115,17 @@ end
 
 """
     GenerativeModelProtocols.GenerativeAdversarialNetwork(
-        input_size::Int, latent_size::Int = 1, latent_layers::Int = 1;
-        discriminator_hidden_layers::Int = 5,
-        discriminator_hidden_layer_size::Int = 32,
+        input_size::Int, 
+        latent_size::Int                            = 1, 
+        latent_layers::Int                          = 1;
+        discriminator_hidden_layers::Int            = 5,
+        discriminator_hidden_layer_size::Int        = 32,
         discriminator_activation_function::Function = @_gan_default_activation_function,
-        vae_hidden_layers::Int = 1,
-        vae_hidden_layer_size::Int = 32,
-        vae_activation_function::Function = @_vae_default_activation_function)
+        vae_hidden_layers::Int                      = 1,
+        vae_hidden_layer_size::Int                  = 32,
+        vae_activation_function::Function           = @_vae_default_activation_function
+        conditioning_dim::Int                       = 0
+    )
 
 Convenience constructor that creates a 
 `GenerativeModelProtocols.GenerativeAdversarialNetwork` using default generator
@@ -109,30 +143,58 @@ and discriminator networks.
  - `vae_hidden_layers::Int`: The number of hidden layers in the VAE network.
  - `vae_hidden_layer_size::Int`: The size of each hidden layer in the VAE network.
  - `vae_activation_function::Function`: The activation function used in the VAE network.
+ - `conditioning_dim::Int`: Number of conditioning variables.
 """
-function GenerativeAdversarialNetwork(input_size::Int, latent_size::Int = 1, latent_layers::Int = 1;
-    discriminator_hidden_layers::Int = 5, discriminator_hidden_layer_size::Int = 32, discriminator_activation_function::Function = @_gan_default_activation_function,
-    vae_hidden_layers::Int = 5, vae_hidden_layer_size::Int = 32, vae_activation_function::Function = @_vae_default_activation_function)
-
+function GenerativeAdversarialNetwork(
+    input_size::Int, 
+    latent_size::Int                            = 1, 
+    latent_layers::Int                          = 1;
+    discriminator_hidden_layers::Int            = 5, 
+    discriminator_hidden_layer_size::Int        = 32, 
+    discriminator_activation_function::Function = @_gan_default_activation_function,
+    vae_hidden_layers::Int                      = 5, 
+    vae_hidden_layer_size::Int                  = 32, 
+    vae_activation_function::Function           = @_vae_default_activation_function,
+    conditioning_dim::Int                       = 0
+)
     return GenerativeAdversarialNetwork(;
-        discriminator = _gan_default_discriminator_network(input_size, discriminator_hidden_layers, discriminator_hidden_layer_size, discriminator_activation_function),
-        vae_model     = _gan_default_vae_model(input_size, latent_size, latent_layers, vae_hidden_layers, vae_hidden_layer_size, vae_activation_function)
+        discriminator = _gan_default_discriminator_network(
+            input_size, 
+            discriminator_hidden_layers, 
+            discriminator_hidden_layer_size, 
+            discriminator_activation_function,
+            conditioning_dim
+        ),
+        vae_model = _gan_default_vae_model(
+            input_size, 
+            latent_size, 
+            latent_layers, 
+            vae_hidden_layers, 
+            vae_hidden_layer_size, 
+            vae_activation_function,
+            conditioning_dim
+        )
     )
 end
 
 function load_generative_adversarial_network_parameters end
 
-macro load_generative_adversarial_network_parameters(saved_model, main_group_name, generative_model_group_name)
+macro load_generative_adversarial_network_parameters(
+    saved_model, 
+    main_group_name, 
+    generative_model_group_name
+)
     return :(load_generative_adversarial_network_parameters($(esc(saved_model));
         $(main_group_name = esc(main_group_name)),
         $(generative_model_group_name = esc(generative_model_group_name))
     ))
 end
 
-function GenerativeAdversarialNetwork(saved_model::String; 
-    main_group_name = @default_main_group_name,
-    generative_model_group_name = @default_generative_model_group_name)
-
+function GenerativeAdversarialNetwork(
+    saved_model::String; 
+    main_group_name             = @default_main_group_name,
+    generative_model_group_name = @default_generative_model_group_name
+)
     return @load_generative_adversarial_network_parameters(saved_model, main_group_name, generative_model_group_name)
 end
 
@@ -176,12 +238,12 @@ function _generative_model(::GenerativeAdversarialNetwork)::GenerativeModel
     return generative_adversarial_network
 end
 
-function _gan_discriminate(discriminator, x, ps, st)
-    disc_val, st_val = discriminator(x, ps.discriminator, st.discriminator)
+function _gan_discriminate(discriminator, y, x, ps, st)
+    disc_val, st_val = discriminator(vcat(y,x), ps.discriminator, st.discriminator)
     return disc_val, (discriminator = st_val,)
 end
 
-function _gan_grad_penalty(discriminator, real_data, fake_data, a::AbstractFloat, ps, st, ϵ)
+function _gan_grad_penalty(discriminator, y, real_data, fake_data, a::AbstractFloat, ps, st, ϵ)
     T = eltype(real_data)
     interpolates = ϵ .* real_data .+ (T(1.0) .- ϵ) .* fake_data
 
@@ -190,7 +252,7 @@ function _gan_grad_penalty(discriminator, real_data, fake_data, a::AbstractFloat
         ps.discriminator,
         st.discriminator,
     )
-    objective = x -> sum(stateful_discriminator(x))
+    objective = x -> sum(stateful_discriminator(vcat(y,x)))
 
     previous_logger = Base.CoreLogging.global_logger(Base.CoreLogging.NullLogger())
     grads, = try
@@ -211,27 +273,35 @@ function _gan_grad_penalty(discriminator, real_data, fake_data, a::AbstractFloat
     return penalty, st
 end
 
-function _gan_make_fake_recon_data(encoders, decoders, ps_vae, st_vae, real_data, rng)
+function _gan_make_fake_recon_data(encoders, decoders, ps_vae, st_vae, y, real_data, rng)
     z, rng = _vae_encode(encoders, ps_vae, st_vae, real_data, rng)
-    recon_data, rng = _vae_decode(decoders, ps_vae, st_vae, z, rng)
+    recon_data, rng = _vae_decode(decoders, ps_vae, st_vae, y, z, rng)
 
     ẑ = similar(z)
     randn!(rng, ẑ)
-    fake_data, rng = _vae_decode(decoders, ps_vae, st_vae, ẑ, rng)
+    fake_data, rng = _vae_decode(decoders, ps_vae, st_vae, y, ẑ, rng)
     
     return fake_data, recon_data, rng
 end
 
 function _gan_disc_loss(
-    discriminator, ps_disc, st_disc,
-    real_data, fake_data, recon_data,
-    grad_penalty::Bool, λ::AbstractFloat, a::AbstractFloat, ϵ)
-    
+    discriminator, 
+    ps_disc, 
+    st_disc,
+    y,
+    real_data, 
+    fake_data, 
+    recon_data,
+    grad_penalty::Bool, 
+    λ::AbstractFloat, 
+    a::AbstractFloat, 
+    ϵ
+)    
     T = eltype(real_data)
 
-    disc_real_data, st_disc = _gan_discriminate(discriminator, real_data, ps_disc, st_disc)
-    disc_fake_data, st_disc = _gan_discriminate(discriminator, fake_data, ps_disc, st_disc)
-    disc_recon_data, st_disc = _gan_discriminate(discriminator, recon_data, ps_disc, st_disc)
+    disc_real_data, st_disc = _gan_discriminate(discriminator, y, real_data, ps_disc, st_disc)
+    disc_fake_data, st_disc = _gan_discriminate(discriminator, y, fake_data, ps_disc, st_disc)
+    disc_recon_data, st_disc = _gan_discriminate(discriminator, y, recon_data, ps_disc, st_disc)
     
     w_loss = T(0.5) .* (mean(disc_fake_data) + mean(disc_recon_data)) - mean(disc_real_data)
 
@@ -250,39 +320,70 @@ function _gan_disc_loss(
 end
 
 function _gan_vae_loss(
-    encode_vae, decode_vae, ps_vae, st_vae,
-    real_data, latent_data, wgan_loss,
-    β::AbstractFloat, γ_vae::AbstractFloat, γ_wgan::AbstractFloat)
-
+    encode_vae, 
+    decode_vae, 
+    ps_vae,
+    st_vae,
+    y,
+    real_data, 
+    latent_data, 
+    wgan_loss,
+    β::AbstractFloat, 
+    γ_vae::AbstractFloat, 
+    γ_wgan::AbstractFloat
+)
     vae_elbo, st_vae = _vae_elbo(
-        encode_vae, decode_vae, β, real_data, latent_data, ps_vae, st_vae
+        encode_vae, 
+        decode_vae, 
+        β,
+        y,
+        real_data, 
+        latent_data, 
+        ps_vae, 
+        st_vae
     )
     loss = γ_vae * vae_elbo + γ_wgan * wgan_loss
 
     return loss, st_vae
 end
 
-function _train!(protocol::GenerativeModelProtocol, model::GenerativeAdversarialNetwork;
-    n_critic::Int = 5, β::AbstractFloat = 1.0, γ_vae::AbstractFloat = 1.0, 
-    γ_wgan::AbstractFloat = 1.0, grad_penalty::Bool = false, λ::AbstractFloat = 10.0, 
-    a::AbstractFloat = 1.0, weight_clipping::Bool = false, clip_value::AbstractFloat = 1.0,
-    print_log::Bool, epochs::Int, print_epochs::Int, batchsize::Int, shuffle::Bool, 
-    shuffle_epochs::Int, optimiser::Tuple{<:AbstractRule, <:AbstractRule}, 
-    device::MLDataDevices.AbstractDevice, precision::Function)
-
+function _train!(
+    protocol::GenerativeModelProtocol, 
+    model::GenerativeAdversarialNetwork;
+    n_critic::Int             = 5, 
+    β::AbstractFloat          = 1.0, 
+    γ_vae::AbstractFloat      = 1.0, 
+    γ_wgan::AbstractFloat     = 1.0, 
+    grad_penalty::Bool        = false, 
+    λ::AbstractFloat          = 10.0, 
+    a::AbstractFloat          = 1.0, 
+    weight_clipping::Bool     = false, 
+    clip_value::AbstractFloat = 1.0,
+    print_log::Bool, 
+    epochs::Int, 
+    print_epochs::Int, 
+    batchsize::Int, 
+    shuffle::Bool, 
+    shuffle_epochs::Int, 
+    optimiser::Tuple{<:AbstractRule, <:AbstractRule}, 
+    device::MLDataDevices.AbstractDevice, 
+    precision::Function
+)
     if !grad_penalty && !weight_clipping
         @warn "Training a WGAN with neither gradient penalty nor weight clipping active is not recommended."
     elseif grad_penalty && weight_clipping
         @warn "Training a WGAN with gradient penalty and weight clipping simultaneously active is not recommended."
     end
 
-    ps_vae = precision(model.vae_model._ps[]) |> device
-    st_vae = precision(model.vae_model._st[]) |> device
+    T = eltype(precision([1.0]))
+
+    context_encoder = protocol.context_encoder
+    ps_vae = precision(merge(model.vae_model._ps[], context_encoder._ps[])) |> device
+    st_vae = precision(merge(model.vae_model._st[], context_encoder._st[])) |> device
 
     ps_disc = precision(model._ps_discriminator[]) |> device
     st_disc = precision(model._st_discriminator[]) |> device
 
-    T = eltype(precision([1.0]))
     β_device = T(β) |> device
     λ_device = T(λ) |> device
     a_device = T(a) |> device
@@ -306,36 +407,24 @@ function _train!(protocol::GenerativeModelProtocol, model::GenerativeAdversarial
     opt_disc = optimiser[1]
     opt_vae_model = optimiser[2]
 
-    loader = load_data(T.(protocol.training_data), batchsize, shuffle) |> device
-    real_data_init = first(loader)
-    latent_data_init = ntuple(
-        _ -> fill!(
-            similar(real_data_init, T, latent_dim, size(real_data_init, 2)), zero(T)
-        ),
-        num_latent_layers
-    )
+    n_cond_vars = _input_size(context_encoder)
+    y_training = protocol.training_data[1:n_cond_vars,:]
+    x_training = protocol.training_data[(n_cond_vars+1):end,:]
+
+    training_batches = (T.(y_training), T.(x_training))
     
-    ϵ_init = ntuple(
-        _ -> fill!(
-            similar(real_data_init, T, latent_dim, size(real_data_init, 2)), zero(T)
-        ),
-        num_latent_layers
-    )
-
-    make_latent_variables = _function_device_dispatch(
-        device, _make_vae_latent_variables(encoders, latent_dim, num_latent_layers),
-        real_data_init, ϵ_init, ps_vae, st_vae
-    )
-
-    encode_vae = _function_device_dispatch(
-        device, _encode_vae(encoders, latent_dim),
-        real_data_init, latent_data_init, ps_vae.encoders, st_vae.encoders
-    )
-
-    decode_vae = _function_device_dispatch(
-        device, _decode_vae(decoders, latent_dim),
-        latent_data_init, ps_vae.decoders, st_vae.decoders
-    )
+    loader = _load_data(training_batches, batchsize, shuffle) |> device
+    initial_batch = first(loader)
+    if n_cond_vars == 0
+        x_init = initial_batch[2]
+        y_init = similar(x_init, T, 0, size(x_init, 2))
+    else
+        y_init, x_init = initial_batch
+    end
+    
+    make_latent_variables = _make_vae_latent_variables(encoders, latent_dim, num_latent_layers)
+    decode_vae = _decode_vae(decoders, latent_dim)
+    encode_vae = _encode_vae(encoders, latent_dim)
 
     function _disc_train_step!(real_data, p_current, s_current, o_current, rng)
         local loss_val, p_updated, s_updated, o_updated = T(0.0), p_current, s_current, o_current
@@ -441,7 +530,7 @@ function _train!(protocol::GenerativeModelProtocol, model::GenerativeAdversarial
 
     for epoch in 1:epochs
         if (epoch % shuffle_epochs == 0) && shuffle
-            loader = load_data(T.(protocol.training_data), batchsize, shuffle) |> device
+            loader = _load_data(T.(protocol.training_data), batchsize, shuffle) |> device
         end
 
         running_loss_critic = T(0.0)

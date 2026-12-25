@@ -28,7 +28,7 @@ import GenerativeModelProtocols: _latent_size
 import GenerativeModelProtocols: _categorize
 import GenerativeModelProtocols: _print_chains
 import GenerativeModelProtocols: _print_layers
-import GenerativeModelProtocols: load_data
+import GenerativeModelProtocols: _load_data
 import GenerativeModelProtocols: _initial_step
 import GenerativeModelProtocols: _train_step_device_dispatch
 import GenerativeModelProtocols: _print_trace_iter
@@ -37,6 +37,10 @@ import GenerativeModelProtocols: _sample_base_tabular_denoiser
 import GenerativeModelProtocols: _tabular_time_embedding
 import GenerativeModelProtocols: _scan_denoiser_layers
 import GenerativeModelProtocols: _scan 
+import GenerativeModelProtocols: _named_tuples_from_tuple
+import GenerativeModelProtocols: _is_empty_state_tree
+import GenerativeModelProtocols: _compatible_neural_networks
+import GenerativeModelProtocols: _eval
 
 macro tabular_denoiser_default_max_period()
     return GenerativeModelProtocols.@tabular_denoiser_default_max_period()

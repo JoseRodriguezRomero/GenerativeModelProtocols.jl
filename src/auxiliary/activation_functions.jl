@@ -55,7 +55,7 @@ function activation_function_inverse_map()
     return Dict(foo_map[key] => key for key in keys(foo_map))
 end
 
-function compatible_neural_networks(networks::NamedTuple{Names, <:NTuple{N, Any}}) where {Names, N}
+function _compatible_neural_networks(networks::NamedTuple{Names, <:NTuple{N, Any}}) where {Names, N}
     for network in networks
         if !compatible_neural_network(network)
             return false

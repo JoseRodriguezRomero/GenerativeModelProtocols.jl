@@ -10,6 +10,12 @@ import Random
 import GenerativeModelProtocols: input_size
 import GenerativeModelProtocols: output_size
 
+import GenerativeModelProtocols: _input_size
+import GenerativeModelProtocols: _output_size
+import GenerativeModelProtocols: _eval
+import GenerativeModelProtocols: _print_chains
+import GenerativeModelProtocols: _print_layers
+
 macro tabular_denoiser_default_max_period()
     return GenerativeModelProtocols.@tabular_denoiser_default_max_period()
 end
@@ -24,14 +30,6 @@ end
 
 macro default_print_padding()
     return GenerativeModelProtocols.@default_print_padding()
-end
-
-function _print_chains(args...)
-    return GenerativeModelProtocols._print_chains(args...)
-end
-
-function _print_layers(args...)
-    return GenerativeModelProtocols._print_layers(args...)
 end
 
 function (context_encoder::AbstractContextEncoder)(y::AbstractMatrix)

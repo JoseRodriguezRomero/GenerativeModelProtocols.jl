@@ -339,6 +339,7 @@ function _train! end
 function _input_size end
 function _output_size end
 function _latent_size end
+function _eval end
 function _sample end
 function _encode end
 function _decode end
