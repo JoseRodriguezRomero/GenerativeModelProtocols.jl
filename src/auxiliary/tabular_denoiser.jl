@@ -369,7 +369,6 @@ function _precision(m::TabularDenoiser)
 end
 
 function _tabular_time_embedding(chain, y, x, ps, st, use_scan)
-    # x = repeat(x, 1, size(y, 2))
     use_scan || return chain(vcat(y, x), ps, st)
 
     layers = Tuple(values(chain.layers))
@@ -379,12 +378,16 @@ function _tabular_time_embedding(chain, y, x, ps, st, use_scan)
     yx = vcat(y, x)
     yx, _ = first(layers)(yx, first(params), first(states))
 
-    reference = layers[3]
-    reference_params = params[3]
+    middle_layers = layers[2:end-1]
+    middle_params = params[2:end-1]
+    middle_states = states[2:end-1]
+
+    reference = first(middle_layers)
+    reference_params = first(middle_params)
     num_weights = length(reference_params.weight)
 
     packed_params = hcat((
-        vcat(vec(p.weight), p.bias) for p in params[3:end-1]
+        vcat(vec(p.weight), p.bias) for p in middle_params
     )...)
 
     function scan_layer(x, packed)
@@ -392,7 +395,7 @@ function _tabular_time_embedding(chain, y, x, ps, st, use_scan)
             weight = reshape(packed[1:num_weights], size(reference_params.weight)),
             bias = packed[num_weights+1:end],
         )
-        return first(reference(x, p, states[3]))
+        return first(reference(x, p, first(middle_states)))
     end
 
     yx = _scan(scan_layer, yx, packed_params; input_axis=2)

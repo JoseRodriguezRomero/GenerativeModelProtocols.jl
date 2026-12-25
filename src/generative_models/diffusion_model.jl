@@ -170,7 +170,7 @@ initializes `β` with `collect(range(β_start, β_end, length=T))`.
 function DiffusionModel(
     num_inputs::Int, 
     T::Int                        = 5, 
-    β_start::FP                   = 1.0E-4, 
+    β_start::FP                   = 1.0E-4,
     β_end::FP                     = 0.02;
     res_net_layers::Int           = 3,
     hidden_layers::Int            = 5,
