@@ -40,6 +40,9 @@ import GenerativeModelProtocols: _scan
 import GenerativeModelProtocols: _named_tuples_from_tuple
 import GenerativeModelProtocols: _is_empty_state_tree
 import GenerativeModelProtocols: _compatible_neural_networks
+import GenerativeModelProtocols: _flatten_parameters
+import GenerativeModelProtocols: _apply_chain
+import GenerativeModelProtocols: _apply_chain_packed
 import GenerativeModelProtocols: _eval
 
 macro tabular_denoiser_default_max_period()

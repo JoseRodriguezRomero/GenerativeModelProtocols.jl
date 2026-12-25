@@ -714,33 +714,22 @@ function _vae_encode(encoders, ps, st, y, x, rng = Random.default_rng())
     mu = enc_out[1:latent_size, :]
     logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoders[1]), :])
     z, rng = sample_latent(mu, exp.(logσ² .* T(0.5)), rng)
-    
-    scan_encoders = num_latent_layers > 1 && all(i -> typeof(encoders[i]) === typeof(encoders[end]), 2:num_latent_layers)
-    if scan_encoders
-        scan_input = hcat((_flatten_parameters(ps.encoders[i]) for i in 2:num_latent_layers)...)
-        z = _scan(
-            (z, p) -> _vae_encode_scan_step(
-                vcat(y,z),
-                p,
-                encoders[end],
-                ps.encoders[end],
-                st.encoders[end],
-                latent_size,
-                T,
-                rng,
-            ),
-            z,
-            scan_input;
-            input_axis = 2,
-        )
-    else
-        for i in 2:num_latent_layers
-            enc_out, _ = _apply_chain(encoders[i], ps.encoders[i], st.encoders[i], vcat(y,z))
-            μ = enc_out[1:latent_size, :]
-            logσ² = _logvar_vae_limits(enc_out[(latent_size + 1):_output_size(encoders[i]), :])
-            z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
-        end
-    end
+
+    z = _scan(
+        (z, p) -> _vae_encode_scan_step(
+            vcat(y,z),
+            p,
+            encoders[end],
+            ps.encoders[end],
+            st.encoders[end],
+            latent_size,
+            T,
+            rng,
+        ),
+        z,
+        hcat((_flatten_parameters(ps.encoders[i]) for i in 2:num_latent_layers)...);
+        input_axis = 2,
+    )
 
     return z, rng
 end
@@ -765,33 +754,21 @@ function _vae_decode(decoders, ps, st, y, z, rng = Random.default_rng())
     latent_size = _input_size(decoders[end]) - size(y, 1)
     T = eltype(z)
 
-    scan_decoders = num_latent_layers > 1 && all(i -> typeof(decoders[i]) === typeof(decoders[end]), 2:num_latent_layers)
-    if scan_decoders
-        scan_input = hcat((_flatten_parameters(ps.decoders[i]) for i in num_latent_layers:-1:2)...)
-        z = _scan(
-            (z, p) -> _vae_decode_scan_step(
-                vcat(y,z),
-                p,
-                decoders[end],
-                ps.decoders[end],
-                st.decoders[end],
-                latent_size,
-                T,
-                rng,
-            ),
-            z,
-            scan_input;
-            input_axis = 2,
-        )
-    else
-        for i in 1:(num_latent_layers - 1)
-            layer_idx = num_latent_layers - i + 1
-            dec_out, _ = _apply_chain(decoders[layer_idx], ps.decoders[layer_idx], st.decoders[layer_idx], vcat(y,z))
-            μ = dec_out[1:latent_size, :]
-            logσ² = _logvar_vae_limits(dec_out[(latent_size + 1):_output_size(decoders[layer_idx]), :])
-            z, rng = sample_latent(μ, exp.(logσ² .* T(0.5)), rng)
-        end
-    end
+    z = _scan(
+        (z, p) -> _vae_decode_scan_step(
+            vcat(y,z),
+            p,
+            decoders[end],
+            ps.decoders[end],
+            st.decoders[end],
+            latent_size,
+            T,
+            rng,
+        ),
+        z,
+        hcat((_flatten_parameters(ps.decoders[i]) for i in num_latent_layers:-1:2)...);
+        input_axis = 2,
+    )
 
     out, _ = _apply_chain(decoders[1], ps.decoders[1], st.decoders[1], vcat(y, z))
 
