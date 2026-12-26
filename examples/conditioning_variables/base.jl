@@ -99,7 +99,7 @@ function plot_compare(file_name::String, model_name::String, n_samples::Int = 75
     plot!(p33, title = "l = 1.0; d = π/2.0")
 
     p = plot(p1,p11,p2,p22,p3,p33; layout = (3,2), size = (800, 950))
-    savefig(p, file_name)
+    # savefig(p, file_name)
 
     return p
 end

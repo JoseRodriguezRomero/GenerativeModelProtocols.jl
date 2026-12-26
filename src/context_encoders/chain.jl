@@ -74,7 +74,7 @@ function _eval(
         Enzyme.Const(context_encoder.chain),
         y,
         ps.context_encoder,
-        Lux.testmode(st.context_encoder),
+        st.context_encoder,
     )
 
     return out

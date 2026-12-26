@@ -44,6 +44,7 @@ import GenerativeModelProtocols: _flatten_parameters
 import GenerativeModelProtocols: _apply_chain
 import GenerativeModelProtocols: _apply_chain_packed
 import GenerativeModelProtocols: _eval
+import GenerativeModelProtocols: _conditioned_variables
 
 macro tabular_denoiser_default_max_period()
     return GenerativeModelProtocols.@tabular_denoiser_default_max_period()

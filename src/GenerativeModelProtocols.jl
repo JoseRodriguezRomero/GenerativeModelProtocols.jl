@@ -140,7 +140,7 @@ function GenerativeModelProtocol(
     training_data::Matrix{<:AbstractFloat}                            = zeros(Float32, input_size(model), 0);
     normalize_data::Union{Bool,Tuple{Vararg{Bool}},DataNormalization} = hybrid_normalization,
     hybrid_normalization_threshold::AbstractFloat                     = 1.0E-6,
-    context_encoder::C                                                = EncoderIdentity(size(training_data,1) - _conditioned_variables(model)),
+    context_encoder::C                                                = ContextEncoders.Identity(size(training_data,1) - _conditioned_variables(model)),
     kwargs...
 ) where {M<:AbstractGenerativeModel,C<:AbstractContextEncoder}
 
@@ -279,7 +279,8 @@ function GenerativeModelProtocol(saved_protocol::String;
         end
     end
 
-    model = _gen_model(model_metadata.generative_model)(saved_protocol;
+    model = _gen_model(model_metadata.generative_model)(
+        saved_protocol;
         main_group_name             = main_group_name,
         generative_model_group_name = generative_model_group_name
     )
@@ -344,6 +345,7 @@ function _sample end
 function _encode end
 function _decode end
 function _categorize end
+function _conditioned_variables end
 
 macro _train!(protocol, model, print_log, epochs, print_epochs, batchsize, shuffle, shuffle_epochs, optimiser, device, precision, kwargs...)
     :(_train!($(esc(protocol)), $(esc(model));
@@ -705,7 +707,7 @@ end
 function _decode(protocol::GenerativeModelProtocol, y::AbstractMatrix, z::AbstractMatrix; kwargs...)::AbstractMatrix
     fp_y = protocol.context_encoder(_precision(protocol).(y))
     fp_z = _precision(protocol).(z)
-    return _unscale_and_unshift(protocol, _decode(protocol.model, protocol.context_encoder(fp_y), fp_z; kwargs...))
+    return _unscale_and_unshift(protocol, _decode(protocol.model, fp_y, fp_z; kwargs...))
 end
 
 function _decode(protocol::GenerativeModelProtocol, z::AbstractMatrix; kwargs...)::AbstractMatrix

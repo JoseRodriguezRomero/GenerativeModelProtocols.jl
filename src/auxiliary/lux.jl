@@ -5,6 +5,13 @@ function _scan(f, state::AbstractArray, scan_input::AbstractArray; input_axis::I
     return state
 end
 
+function _scan(f, state::Tuple, scan_input::AbstractArray; input_axis::Int)
+    for i in axes(scan_input, input_axis)
+        state = f(state, selectdim(scan_input, input_axis, i))
+    end
+    return state
+end
+
 _is_scan_tracing_input(::Any) = false
 
 function _flatten_parameters(parameters)

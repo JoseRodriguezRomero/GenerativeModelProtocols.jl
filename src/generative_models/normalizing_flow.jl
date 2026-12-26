@@ -167,7 +167,7 @@ function _train!(
             y, x = batch
         end
 
-        _objective = (p, s, rng) -> begin
+        _objective = (context_encoder, p, s, rng) -> begin
             rng_trace = Lux.replicate(rng)
             batch_size = size(x, 2)
 
@@ -181,7 +181,7 @@ function _train!(
             xₜ = (one(eltype(x₁)) .- t) .* x₀ .+ t .* x₁
             vₜ = x₁ .- x₀
 
-            y_encoded = ContextEncoders._eval(context_encoder, y, p, s)
+            y_encoded = _eval(context_encoder, y, p, s)
             vcat_buffer = precision(vcat(y_encoded, xₜ, t))
 
             ps_vf = p.model.velocity_field
@@ -201,14 +201,18 @@ function _train!(
 
         Enzyme.autodiff(
             Enzyme.set_runtime_activity(Enzyme.Reverse),
-            Enzyme.Const((p, s, rng) -> _objective(p, s, rng)[1]),
+            Enzyme.Const(
+                (context_encoder, p, s, rng) -> 
+                    _objective(context_encoder, p, s, rng)[1]
+            ),
             Enzyme.Active,
+            Enzyme.Const(context_encoder),
             Enzyme.Duplicated(p_current, loss_grads),
             Enzyme.Const(s_current),
             Enzyme.Const(rng)
         )
 
-        loss_val, s_updated, rng_updated = _objective(p_current, s_current, rng)
+        loss_val, s_updated, rng_updated = _objective(context_encoder, p_current, s_current, rng)
         o_updated, p_updated = Optimisers.update(o_current, p_current, loss_grads)
 
         return loss_val, p_updated, s_updated, o_updated, rng_updated

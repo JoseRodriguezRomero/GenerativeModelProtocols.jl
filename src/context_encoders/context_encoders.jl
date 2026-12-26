@@ -15,6 +15,7 @@ import GenerativeModelProtocols: _output_size
 import GenerativeModelProtocols: _eval
 import GenerativeModelProtocols: _print_chains
 import GenerativeModelProtocols: _print_layers
+import GenerativeModelProtocols: _conditioned_variables
 
 macro tabular_denoiser_default_max_period()
     return GenerativeModelProtocols.@tabular_denoiser_default_max_period()
